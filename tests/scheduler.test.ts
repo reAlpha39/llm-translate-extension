@@ -1,9 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing'
 import { TranslationSession } from '../src/entrypoints/content/scheduler'
 import type { WorkerRequest } from '../src/lib/messages'
 
 class FakeObserver {
+  static instances: FakeObserver[] = []
+  callback: (...args: any[]) => void
+  constructor(cb: (...args: any[]) => void) {
+    this.callback = cb
+    FakeObserver.instances.push(this)
+  }
   observe() {}
   disconnect() {}
   takeRecords() { return [] }
@@ -11,6 +17,7 @@ class FakeObserver {
 
 beforeEach(() => {
   fakeBrowser.reset()
+  FakeObserver.instances = []
   ;(globalThis as any).IntersectionObserver = FakeObserver
   ;(globalThis as any).MutationObserver = FakeObserver
   document.body.innerHTML = '<h1>title one</h1><p>para <b>two</b></p>'
@@ -68,5 +75,56 @@ describe('TranslationSession', () => {
     await session.start()
     expect(session.status().state).toBe('paused')
     expect(document.querySelector('h1')?.textContent).toBe('title one') // originals kept
+  })
+
+  it('retry() resumes translation after a pause', async () => {
+    fakeBrowser.reset()
+    let down = true
+    fakeBrowser.runtime.onMessage.addListener((raw: unknown) => {
+      const msg = raw as WorkerRequest
+      if (msg.type === 'translateSegments') {
+        if (down) {
+          return Promise.resolve({
+            results: msg.segments.map((s) => ({ id: s.id, translated: null })),
+            ollamaDown: true,
+          })
+        }
+        return Promise.resolve({
+          results: msg.segments.map((s) => ({
+            id: s.id,
+            translated: s.text.replace(/[^⟦⟧/\d]+/g, (m) => m.toUpperCase()),
+          })),
+          ollamaDown: false,
+        })
+      }
+    })
+    const session = new TranslationSession()
+    await session.start()
+    expect(session.status().state).toBe('paused')
+    down = false
+    session.retry()
+    await vi.waitFor(() => expect(session.status().state).toBe('done'))
+    expect(document.querySelector('h1')?.textContent).toBe('TITLE ONE')
+    expect(session.status().translated).toBe(2)
+  })
+
+  it('translates blocks added while the page is translated', async () => {
+    const session = new TranslationSession()
+    await session.start()
+    expect(session.status().state).toBe('done')
+    // findBlocks never accepts the collect() root itself, so mirror a real SPA
+    // insertion: a container subtree whose descendant is the new block.
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="late-wrap"><p id="late">fresh content</p></div>',
+    )
+    // second FakeObserver instance is the MutationObserver (IO constructed first in start())
+    const mutationObserver = FakeObserver.instances[1]
+    mutationObserver.callback([
+      { addedNodes: [document.getElementById('late-wrap')!] } as unknown as MutationRecord,
+    ])
+    await vi.waitFor(() =>
+      expect(document.getElementById('late')?.textContent).toBe('FRESH CONTENT'),
+    )
   })
 })
