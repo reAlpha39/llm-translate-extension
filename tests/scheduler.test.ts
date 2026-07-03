@@ -3,6 +3,18 @@ import { fakeBrowser } from 'wxt/testing'
 import { TranslationSession } from '../src/entrypoints/content/scheduler'
 import type { WorkerRequest } from '../src/lib/messages'
 
+// happy-dom's real MutationObserver, captured before beforeEach swaps in the stub.
+const RealMutationObserver = globalThis.MutationObserver
+
+/** Uppercases text outside placeholder tokens — matches the beforeEach fake worker. */
+const uppercaseOutsideTokens = (text: string): string =>
+  text.replace(/[^⟦⟧/\d]+/g, (m) => m.toUpperCase())
+
+/** Yield to the event loop repeatedly so real MutationObserver delivery + any drain settle. */
+const flushMacrotasks = async (rounds = 10): Promise<void> => {
+  for (let i = 0; i < rounds; i++) await new Promise((r) => setTimeout(r, 0))
+}
+
 class FakeObserver {
   static instances: FakeObserver[] = []
   callback: (...args: any[]) => void
@@ -26,10 +38,7 @@ beforeEach(() => {
     const msg = raw as WorkerRequest
     if (msg.type === 'translateSegments') {
       return Promise.resolve({
-        results: msg.segments.map((s) => ({
-          id: s.id,
-          translated: s.text.replace(/[^⟦⟧/\d]+/g, (m) => m.toUpperCase()),
-        })),
+        results: msg.segments.map((s) => ({ id: s.id, translated: uppercaseOutsideTokens(s.text) })),
         ollamaDown: false,
       })
     }
@@ -121,5 +130,19 @@ describe('TranslationSession', () => {
     await vi.waitFor(() =>
       expect(document.getElementById('late')?.textContent).toBe('FRESH CONTENT'),
     )
+  })
+
+  it('does not re-collect decoded inline clones as phantom segments (real MutationObserver)', async () => {
+    // Use the REAL observer: apply()'s replaceChildren must not feed the decoded
+    // inline clones back into collect() as fragment segments.
+    ;(globalThis as any).MutationObserver = RealMutationObserver
+    document.body.innerHTML = '<p>hola <b>mundo</b></p>'
+    const session = new TranslationSession()
+    await session.start()
+    await flushMacrotasks()
+
+    // Exactly one block translated — no phantom "MUNDO" segment enqueued/translated.
+    expect(session.status()).toEqual({ state: 'done', translated: 1, skipped: 0, pending: 0 })
+    expect(document.querySelector('p')?.innerHTML).toBe('HOLA <b>MUNDO</b>')
   })
 })

@@ -41,7 +41,15 @@ export class TranslationSession {
     this.mutation = new MutationObserver((mutations) => {
       for (const m of mutations) {
         for (const node of m.addedNodes) {
-          if (node.nodeType === Node.ELEMENT_NODE) this.enqueue(this.registry.collect(node as Element))
+          if (node.nodeType !== Node.ELEMENT_NODE) continue
+          const el = node as Element
+          // apply() uses replaceChildren, which re-notifies this observer with the
+          // decoded inline clones (and the marked block itself). Re-collecting them
+          // would create phantom fragment segments. Skip anything inside — or that
+          // is — an already-translated (data-llmt) or in-flight (data-llmt-pending)
+          // block; only genuinely new page content reaches collect().
+          if (el.closest('[data-llmt], [data-llmt-pending]')) continue
+          this.enqueue(this.registry.collect(el))
         }
       }
       void this.drainAll()
