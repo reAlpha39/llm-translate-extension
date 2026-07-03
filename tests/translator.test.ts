@@ -105,6 +105,20 @@ describe('translateSegments', () => {
     expect(results).toEqual([{ id: 1, translated: null }])
   })
 
+  it('treats forbidden (revoked permission / OLLAMA_ORIGINS) as ollamaDown, not a silent skip', async () => {
+    const chat = vi.fn(async () => ({ ok: false as const, error: { kind: 'forbidden' as const, status: 403 } }))
+    const { results, ollamaDown } = await translateSegments([{ id: 1, text: 'a' }], deps(chat))
+    expect(ollamaDown).toBe(true)
+    expect(results).toEqual([{ id: 1, translated: null }])
+  })
+
+  it('leaves other http errors as a non-fatal skip (ollamaDown stays false)', async () => {
+    const chat = vi.fn(async () => ({ ok: false as const, error: { kind: 'http' as const, status: 500 } }))
+    const { results, ollamaDown } = await translateSegments([{ id: 1, text: 'a' }], deps(chat))
+    expect(ollamaDown).toBe(false)
+    expect(results).toEqual([{ id: 1, translated: null }])
+  })
+
   it('caps in-flight chat calls at 2', async () => {
     let inFlight = 0
     let peak = 0
