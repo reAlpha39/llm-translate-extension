@@ -91,10 +91,21 @@ export class TranslationSession {
       if (!batch) return
       for (const item of batch) this.queue.delete(item.id)
 
-      const response: WorkerResponses['translateSegments'] = await browser.runtime.sendMessage({
-        type: 'translateSegments',
-        segments: batch.map(({ id, text }) => ({ id, text })),
-      })
+      let response: WorkerResponses['translateSegments']
+      try {
+        response = await browser.runtime.sendMessage({
+          type: 'translateSegments',
+          segments: batch.map(({ id, text }) => ({ id, text })),
+        })
+      } catch (err) {
+        // Extension reload / worker throw: the batch was deleted from the queue but
+        // never translated. Re-queue it (never mark skipped) and pause so Retry can
+        // resend it — otherwise the batch is lost with a stuck shimmer forever.
+        console.debug('[llmt] translateSegments send failed, re-queuing batch', err)
+        for (const item of batch) this.queue.set(item.id, item)
+        this.pauseOffline()
+        return
+      }
 
       // When Ollama went down, null results are retryable — do NOT mark them
       // skipped; keep them queued so Retry can re-translate them.
@@ -110,18 +121,23 @@ export class TranslationSession {
       }
 
       if (response.ollamaDown) {
-        this.state = 'paused'
         for (const item of batch) {
           if (retryable.has(item.id)) this.queue.set(item.id, item)
         }
-        for (const [id] of this.queue) {
-          const block = this.blocks.get(id)
-          if (block) clearPending(block) // no stuck shimmer while paused
-        }
-        showOfflineToast(() => this.retry())
+        this.pauseOffline()
         return
       }
     }
+  }
+
+  /** Pause translation, clear the shimmer on still-queued blocks, and offer Retry. */
+  private pauseOffline(): void {
+    this.state = 'paused'
+    for (const [id] of this.queue) {
+      const block = this.blocks.get(id)
+      if (block) clearPending(block) // no stuck shimmer while paused
+    }
+    showOfflineToast(() => this.retry())
   }
 
   retry(): void {

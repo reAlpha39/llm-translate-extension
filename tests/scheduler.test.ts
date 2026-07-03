@@ -117,6 +117,28 @@ describe('TranslationSession', () => {
     expect(session.status().translated).toBe(2)
   })
 
+  it('re-queues the batch and pauses when the worker send rejects (no lost batch)', async () => {
+    fakeBrowser.reset()
+    let calls = 0
+    fakeBrowser.runtime.onMessage.addListener((raw: unknown) => {
+      const msg = raw as WorkerRequest
+      if (msg.type === 'translateSegments') {
+        calls++
+        return Promise.reject(new Error('worker exploded'))
+      }
+    })
+    const session = new TranslationSession()
+    // Must resolve (rejection caught), not propagate an unhandled rejection.
+    await expect(session.start()).resolves.toBeUndefined()
+    expect(calls).toBeGreaterThan(0)
+    const status = session.status()
+    expect(status.state).toBe('paused')
+    // Batch items kept queued for Retry — none lost, none wrongly marked skipped.
+    expect(status.pending).toBe(2)
+    expect(status.translated).toBe(0)
+    expect(status.skipped).toBe(0)
+  })
+
   it('translates blocks added while the page is translated', async () => {
     const session = new TranslationSession()
     await session.start()
