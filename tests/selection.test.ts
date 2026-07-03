@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderSelectionBubble } from '../src/entrypoints/content/selection'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeBrowser } from 'wxt/testing'
+import { initSelectionPopup, renderSelectionBubble } from '../src/entrypoints/content/selection'
+import type { WorkerResponses } from '../src/lib/messages'
 
 beforeEach(() => {
   document.body.innerHTML = ''
@@ -38,5 +40,62 @@ describe('renderSelectionBubble', () => {
     renderSelectionBubble(10, 10)
     expect(document.body.contains(first.host)).toBe(false)
     expect(document.querySelectorAll('#llmt-selection')).toHaveLength(1)
+  })
+})
+
+describe('initSelectionPopup', () => {
+  beforeAll(() => {
+    initSelectionPopup() // registers document-level listeners once for this block
+  })
+
+  beforeEach(() => {
+    fakeBrowser.reset()
+  })
+
+  function selectParagraph(text: string): void {
+    document.body.innerHTML = '<p id="plain"></p>'
+    document.getElementById('plain')!.textContent = text
+    const range = document.createRange()
+    range.selectNodeContents(document.getElementById('plain')!)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  }
+
+  it('shows no bubble for skippable selections', () => {
+    selectParagraph('42')
+    expect(document.getElementById('llmt-selection')).toBeNull()
+  })
+
+  it('shows Translation failed when the worker rejects', async () => {
+    fakeBrowser.runtime.onMessage.addListener(() => Promise.reject(new Error('port closed')))
+    selectParagraph('plain paragraph text')
+    const host = document.getElementById('llmt-selection')!
+    host.shadowRoot!.querySelector('button')!.click()
+    await vi.waitFor(() => {
+      expect(host.shadowRoot!.textContent).toContain('Translation failed')
+    })
+  })
+
+  it('drops the in-flight result after dismissal (no throw, no bubble)', async () => {
+    let resolveResponse!: (value: WorkerResponses['translateSegments']) => void
+    const deferred = new Promise<WorkerResponses['translateSegments']>((resolve) => {
+      resolveResponse = resolve
+    })
+    fakeBrowser.runtime.onMessage.addListener(() => deferred)
+
+    selectParagraph('plain paragraph text')
+    const host = document.getElementById('llmt-selection')!
+    host.shadowRoot!.querySelector('button')!.click()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(document.getElementById('llmt-selection')).toBeNull()
+
+    resolveResponse({ results: [{ id: 1, translated: 'hola' }], ollamaDown: false })
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(document.getElementById('llmt-selection')).toBeNull()
   })
 })

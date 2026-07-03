@@ -59,14 +59,23 @@ export function initSelectionPopup(): void {
     const y = rect.bottom + window.scrollY + 6
     bubble = renderSelectionBubble(x, y)
     bubble.showButton(async () => {
-      bubble!.showText('…')
-      const response: WorkerResponses['translateSegments'] = await browser.runtime.sendMessage({
-        type: 'translateSegments',
-        segments: [{ id: 1, text }],
-      })
-      const translated = response.results[0]?.translated
-      bubble!.showText(
-        translated ?? (response.ollamaDown ? 'Ollama offline — is `ollama serve` running?' : 'Translation failed'),
+      const current = bubble! // the instance this click belongs to
+      current.showText('…')
+      let translated: string | null = null
+      let offline = false
+      try {
+        const response: WorkerResponses['translateSegments'] = await browser.runtime.sendMessage({
+          type: 'translateSegments',
+          segments: [{ id: 1, text }],
+        })
+        translated = response.results[0]?.translated ?? null
+        offline = response.ollamaDown
+      } catch (err) {
+        console.debug('[llmt] selection translate failed', err)
+      }
+      if (!current.host.isConnected) return // dismissed or replaced while in flight
+      current.showText(
+        translated ?? (offline ? 'Ollama offline — is `ollama serve` running?' : 'Translation failed'),
       )
     })
   })
