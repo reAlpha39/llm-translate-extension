@@ -1,0 +1,124 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeBrowser } from 'wxt/testing'
+import { TranslationCache } from '../src/lib/cache'
+import type { Settings } from '../src/lib/settings'
+import { translateSegments, type TranslatorDeps } from '../src/lib/translator'
+
+beforeEach(() => fakeBrowser.reset())
+
+const settings: Settings = {
+  endpoint: 'http://localhost:11434',
+  model: 'llama3.2',
+  targetLang: 'es',
+  maxSegments: 10,
+  maxChars: 1500,
+}
+
+/** chat stub: maps a JSON user message through fn, returns Ollama-shaped content */
+const chatFromFn = (fn: (texts: string[], corrective: boolean) => string) =>
+  vi.fn(async (_e: string, _m: string, messages: { role: string; content: string }[]) => {
+    const texts = JSON.parse(messages[1].content) as string[]
+    const corrective = messages[0].content.includes('previous answer was invalid')
+    return { ok: true as const, content: fn(texts, corrective) }
+  })
+
+const deps = (chat: TranslatorDeps['chat']): TranslatorDeps => ({
+  settings,
+  cache: new TranslationCache(10),
+  chat,
+})
+
+describe('translateSegments', () => {
+  it('translates a batch and preserves ids', async () => {
+    const chat = chatFromFn((texts) => JSON.stringify(texts.map((t) => `ES:${t}`)))
+    const { results, ollamaDown } = await translateSegments(
+      [{ id: 7, text: 'hello' }, { id: 9, text: 'bye' }],
+      deps(chat),
+    )
+    expect(ollamaDown).toBe(false)
+    expect(results).toEqual([
+      { id: 7, translated: 'ES:hello' },
+      { id: 9, translated: 'ES:bye' },
+    ])
+  })
+
+  it('serves cache hits without calling chat', async () => {
+    const chat = chatFromFn((texts) => JSON.stringify(texts.map((t) => `ES:${t}`)))
+    const d = deps(chat)
+    await translateSegments([{ id: 1, text: 'hello' }], d)
+    await translateSegments([{ id: 2, text: 'hello' }], d)
+    expect(chat).toHaveBeenCalledTimes(1)
+  })
+
+  it('splits a garbage batch in half to isolate a poison segment', async () => {
+    const chat = chatFromFn((texts) =>
+      texts.includes('POISON') ? 'not json at all' : JSON.stringify(texts.map((t) => `ES:${t}`)),
+    )
+    const { results } = await translateSegments(
+      [
+        { id: 1, text: 'a' },
+        { id: 2, text: 'POISON' },
+        { id: 3, text: 'c' },
+        { id: 4, text: 'd' },
+      ],
+      deps(chat),
+    )
+    expect(results.find((r) => r.id === 1)?.translated).toBe('ES:a')
+    expect(results.find((r) => r.id === 3)?.translated).toBe('ES:c')
+    expect(results.find((r) => r.id === 4)?.translated).toBe('ES:d')
+    expect(results.find((r) => r.id === 2)?.translated).toBeNull()
+  })
+
+  it('rejects token-mangled output, retries with corrective note, accepts fix', async () => {
+    const chat = chatFromFn((texts, corrective) =>
+      JSON.stringify(texts.map((t) => (corrective ? `⟦1⟧ok⟦/1⟧` : t.replaceAll('⟦', '')))),
+    )
+    const { results } = await translateSegments([{ id: 1, text: '⟦1⟧hi⟦/1⟧' }], deps(chat))
+    expect(results[0].translated).toBe('⟦1⟧ok⟦/1⟧')
+    expect(chat).toHaveBeenCalledTimes(2)
+  })
+
+  it('falls back to null after corrective retry also fails', async () => {
+    const chat = chatFromFn((texts) => JSON.stringify(texts.map(() => 'no tokens here')))
+    const { results } = await translateSegments([{ id: 1, text: '⟦1⟧hi⟦/1⟧' }], deps(chat))
+    expect(results[0].translated).toBeNull()
+  })
+
+  it('never caches invalid translations', async () => {
+    let calls = 0
+    const chat = chatFromFn((texts) => {
+      calls++
+      return calls <= 2 // first attempt + corrective retry both bad
+        ? JSON.stringify(texts.map(() => 'broken'))
+        : JSON.stringify(texts.map(() => '⟦1⟧bien⟦/1⟧'))
+    })
+    const d = deps(chat)
+    await translateSegments([{ id: 1, text: '⟦1⟧hi⟦/1⟧' }], d)
+    const second = await translateSegments([{ id: 2, text: '⟦1⟧hi⟦/1⟧' }], d)
+    expect(second.results[0].translated).toBe('⟦1⟧bien⟦/1⟧') // re-asked, not served from cache
+  })
+
+  it('reports ollamaDown and nulls remaining segments on unreachable', async () => {
+    const chat = vi.fn(async () => ({ ok: false as const, error: { kind: 'unreachable' as const } }))
+    const { results, ollamaDown } = await translateSegments([{ id: 1, text: 'a' }], deps(chat))
+    expect(ollamaDown).toBe(true)
+    expect(results).toEqual([{ id: 1, translated: null }])
+  })
+
+  it('caps in-flight chat calls at 2', async () => {
+    let inFlight = 0
+    let peak = 0
+    const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
+      inFlight++
+      peak = Math.max(peak, inFlight)
+      await new Promise((r) => setTimeout(r, 20))
+      inFlight--
+      const texts = JSON.parse(messages[1].content) as string[]
+      return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
+    })
+    // 30 segments with maxSegments 10 → 3 batches issued concurrently inside translateSegments
+    const segments = Array.from({ length: 30 }, (_, i) => ({ id: i, text: `s${i}` }))
+    await translateSegments(segments, deps(chat))
+    expect(peak).toBeLessThanOrEqual(2)
+  })
+})

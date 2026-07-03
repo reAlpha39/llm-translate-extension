@@ -1,0 +1,122 @@
+import { TranslationCache, cacheKey } from './cache'
+import { makeBatches } from './batcher'
+import type { SegmentPayload, SegmentResult } from './messages'
+import { chatBatch } from './ollama'
+import { buildMessages, parseResponse } from './prompt'
+import type { Settings } from './settings'
+import { validateTokens } from './placeholder'
+
+export interface TranslatorDeps {
+  settings: Settings
+  cache: TranslationCache
+  chat: typeof chatBatch
+}
+
+const MAX_IN_FLIGHT = 2
+
+function makeSemaphore(limit: number) {
+  let active = 0
+  const waiters: (() => void)[] = []
+  return async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (active >= limit) await new Promise<void>((r) => waiters.push(r))
+    active++
+    try {
+      return await fn()
+    } finally {
+      active--
+      waiters.shift()?.()
+    }
+  }
+}
+
+export async function translateSegments(
+  segments: SegmentPayload[],
+  deps: TranslatorDeps,
+): Promise<{ results: SegmentResult[]; ollamaDown: boolean }> {
+  const { settings, cache } = deps
+  const model = settings.model
+  if (!model) {
+    return { results: segments.map((s) => ({ id: s.id, translated: null })), ollamaDown: false }
+  }
+
+  const results = new Map<number, string | null>()
+  let ollamaDown = false
+
+  // 1. Cache pass
+  const misses: SegmentPayload[] = []
+  for (const seg of segments) {
+    const hit = await cache.get(await cacheKey(model, settings.targetLang, seg.text))
+    if (hit !== undefined) results.set(seg.id, hit)
+    else misses.push(seg)
+  }
+
+  const withSlot = makeSemaphore(MAX_IN_FLIGHT)
+
+  const attempt = async (batch: SegmentPayload[], corrective: boolean): Promise<void> => {
+    if (ollamaDown) {
+      for (const seg of batch) results.set(seg.id, null)
+      return
+    }
+    const texts = batch.map((s) => s.text)
+    const response = await withSlot(() =>
+      deps.chat(settings.endpoint, model, buildMessages(texts, settings.targetLang, corrective)),
+    )
+
+    if (!response.ok) {
+      if (response.error.kind === 'unreachable' || response.error.kind === 'timeout') ollamaDown = true
+      for (const seg of batch) results.set(seg.id, null)
+      return
+    }
+
+    const parsed = parseResponse(response.content, batch.length)
+    if (parsed) {
+      const invalid: SegmentPayload[] = []
+      for (let i = 0; i < batch.length; i++) {
+        const seg = batch[i]
+        if (validateTokens(seg.text, parsed[i])) {
+          results.set(seg.id, parsed[i])
+          await cache.set(await cacheKey(model, settings.targetLang, seg.text), parsed[i])
+        } else {
+          invalid.push(seg)
+        }
+      }
+      // Token-mangled segments get one corrective retry each (batch of 1), then null.
+      await Promise.all(
+        invalid.map(async (seg) => {
+          if (corrective) {
+            results.set(seg.id, null)
+            console.debug('[llmt] segment skipped after corrective retry', seg.id)
+          } else {
+            await attempt([seg], true)
+          }
+        }),
+      )
+      return
+    }
+
+    // Batch-level garbage: split in half to isolate a poison segment; cap at 1.
+    if (batch.length > 1) {
+      const mid = Math.ceil(batch.length / 2)
+      await Promise.all([attempt(batch.slice(0, mid), corrective), attempt(batch.slice(mid), corrective)])
+      return
+    }
+    if (!corrective) {
+      await attempt(batch, true)
+      return
+    }
+    results.set(batch[0].id, null)
+    console.debug('[llmt] segment skipped, unparseable output', batch[0].id)
+  }
+
+  const batches = makeBatches(
+    misses.map((s) => ({ id: s.id, text: s.text, priority: 0 })),
+    { maxSegments: settings.maxSegments, maxChars: settings.maxChars },
+  )
+  const byId = new Map(misses.map((s) => [s.id, s]))
+  await Promise.all(batches.map((b) => attempt(b.map((i) => byId.get(i.id)!), false)))
+
+  return {
+    results: segments.map((s) => ({ id: s.id, translated: results.get(s.id) ?? null })),
+    ollamaDown,
+  }
+}
