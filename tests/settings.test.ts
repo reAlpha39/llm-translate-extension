@@ -31,4 +31,15 @@ describe('settings', () => {
     expect(s.model).toBe('a')
     expect(s.targetLang).toBe('fr')
   })
+
+  it('derives default target language from the browser UI language', async () => {
+    const original = fakeBrowser.i18n.getUILanguage
+    fakeBrowser.i18n.getUILanguage = () => 'pt-BR'
+    try {
+      const s = await getSettings()
+      expect(s.targetLang).toBe('pt')
+    } finally {
+      fakeBrowser.i18n.getUILanguage = original
+    }
+  })
 })
