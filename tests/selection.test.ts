@@ -98,4 +98,34 @@ describe('initSelectionPopup', () => {
 
     expect(document.getElementById('llmt-selection')).toBeNull()
   })
+
+  it('shows the translated text when the worker succeeds', async () => {
+    fakeBrowser.runtime.onMessage.addListener(() =>
+      Promise.resolve({
+        results: [{ id: 1, translated: 'hola mundo' }],
+        ollamaDown: false,
+      } as WorkerResponses['translateSegments']),
+    )
+    selectParagraph('hello world')
+    const host = document.getElementById('llmt-selection')!
+    host.shadowRoot!.querySelector('button')!.click()
+    await vi.waitFor(() => {
+      expect(host.shadowRoot!.textContent).toContain('hola mundo')
+    })
+  })
+
+  it('shows Ollama offline message when ollamaDown is true', async () => {
+    fakeBrowser.runtime.onMessage.addListener(() =>
+      Promise.resolve({
+        results: [],
+        ollamaDown: true,
+      } as WorkerResponses['translateSegments']),
+    )
+    selectParagraph('hello world')
+    const host = document.getElementById('llmt-selection')!
+    host.shadowRoot!.querySelector('button')!.click()
+    await vi.waitFor(() => {
+      expect(host.shadowRoot!.textContent).toContain('Ollama offline — is `ollama serve` running?')
+    })
+  })
 })
