@@ -27,9 +27,19 @@ export class TranslationCache {
       return hit
     }
     const sessionKey = SESSION_PREFIX + key
-    const stored = (await browser.storage.session.get(sessionKey))[sessionKey]
+    let stored: unknown
+    try {
+      stored = (await browser.storage.session.get(sessionKey))[sessionKey]
+    } catch {
+      return undefined // best-effort cache: storage failure degrades to a miss
+    }
     if (typeof stored === 'string') {
       await this.set(key, stored) // promote back to memory
+      try {
+        await browser.storage.session.remove(sessionKey)
+      } catch {
+        // best-effort cleanup; stale copy is harmless and dies with the browser
+      }
       return stored
     }
     return undefined
@@ -41,7 +51,11 @@ export class TranslationCache {
     if (this.memory.size > this.maxMemoryEntries) {
       const [lruKey, lruValue] = this.memory.entries().next().value as [string, string]
       this.memory.delete(lruKey)
-      await browser.storage.session.set({ [SESSION_PREFIX + lruKey]: lruValue })
+      try {
+        await browser.storage.session.set({ [SESSION_PREFIX + lruKey]: lruValue })
+      } catch (err) {
+        console.debug('[llmt] session cache write failed', err)
+      }
     }
   }
 }

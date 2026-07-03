@@ -47,4 +47,27 @@ describe('TranslationCache', () => {
     expect((await fakeBrowser.storage.session.get('tc:k2'))['tc:k2']).toBe('v2')
     expect((await fakeBrowser.storage.session.get('tc:k1'))['tc:k1']).toBeUndefined()
   })
+
+  it('removes the session copy after promotion back to memory', async () => {
+    const c = new TranslationCache(2)
+    await c.set('k1', 'v1')
+    await c.set('k2', 'v2')
+    await c.set('k3', 'v3') // evicts k1 → session
+    await c.get('k1') // promotes
+    expect((await fakeBrowser.storage.session.get('tc:k1'))['tc:k1']).toBeUndefined()
+    expect(await c.get('k1')).toBe('v1')
+  })
+
+  it('tolerates session write failures (best-effort cache)', async () => {
+    const c = new TranslationCache(1)
+    const original = fakeBrowser.storage.session.set
+    fakeBrowser.storage.session.set = () => Promise.reject(new Error('quota'))
+    try {
+      await c.set('k1', 'v1')
+      await expect(c.set('k2', 'v2')).resolves.toBeUndefined() // eviction write fails silently
+      expect(await c.get('k2')).toBe('v2')
+    } finally {
+      fakeBrowser.storage.session.set = original
+    }
+  })
 })
