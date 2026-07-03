@@ -1,0 +1,5 @@
+allowBuilds:
+  esbuild: true
+  spawn-sync: true
+overrides:
+  vite: 7.3.6
