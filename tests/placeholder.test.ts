@@ -25,6 +25,14 @@ describe('encodeBlock', () => {
     expect(text).toBe('⟦1⟧bold ⟦2⟧both⟦/2⟧⟦/1⟧ tail')
     expect(slots.map((s) => s.tagName)).toEqual(['B', 'I'])
   })
+
+  it('ignores comment nodes', () => {
+    const p = document.createElement('p')
+    p.append('a', document.createComment('c'), 'b')
+    const { text, slots } = encodeBlock(p)
+    expect(text).toBe('ab')
+    expect(slots).toHaveLength(0)
+  })
 })
 
 describe('validateTokens', () => {
@@ -43,6 +51,12 @@ describe('validateTokens', () => {
   })
   it('passes for token-free text', () => {
     expect(validateTokens('plain', 'llano')).toBe(true)
+  })
+  it('rejects crossing token order', () => {
+    expect(validateTokens('⟦1⟧a⟦/1⟧ ⟦2⟧b⟦/2⟧', '⟦1⟧x⟦2⟧y⟦/1⟧z⟦/2⟧')).toBe(false)
+  })
+  it('accepts reordered but well-nested tokens', () => {
+    expect(validateTokens('⟦1⟧a⟦/1⟧ ⟦2⟧b⟦/2⟧', '⟦2⟧b⟦/2⟧ ⟦1⟧a⟦/1⟧')).toBe(true)
   })
 })
 
@@ -80,6 +94,20 @@ describe('decodeToNodes', () => {
     out.append(...decodeToNodes('<img src=x onerror=alert(1)>', []))
     expect(out.querySelector('img')).toBeNull()
     expect(out.textContent).toContain('<img')
+  })
+
+  it('flushes unclosed opens into their element (defense in depth)', () => {
+    const { slots } = encodeBlock(block('<b>x</b>'))
+    const out = document.createElement('p')
+    out.append(...decodeToNodes('⟦1⟧abc', slots))
+    expect(out.innerHTML).toBe('<b>abc</b>')
+  })
+
+  it('never nests same-tag slots on crossing input (defense in depth)', () => {
+    const { slots } = encodeBlock(block('click <a href="/one">one</a> and <a href="/two">two</a>'))
+    const out = document.createElement('p')
+    out.append(...decodeToNodes('⟦1⟧uno⟦2⟧ y ⟦/1⟧dos⟦/2⟧', slots))
+    expect(out.querySelector('a a')).toBeNull()
   })
 })
 

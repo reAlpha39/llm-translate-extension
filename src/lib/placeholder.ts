@@ -14,7 +14,7 @@ export interface EncodedBlock {
 export function encodeBlock(block: Element): EncodedBlock {
   const slots: Element[] = []
   const encode = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
+    if (node.nodeType === Node.TEXT_NODE) return (node as Text).data
     if (node.nodeType !== Node.ELEMENT_NODE) return ''
     const el = node as Element
     slots.push(el)
@@ -32,16 +32,34 @@ export function extractTokens(text: string): string[] {
 
 export function validateTokens(original: string, translated: string): boolean {
   const canonical = (tokens: string[]) => [...tokens].sort().join('|')
-  return canonical(extractTokens(original)) === canonical(extractTokens(translated))
+  if (canonical(extractTokens(original)) !== canonical(extractTokens(translated))) return false
+  // Well-formed nesting: every close must match the most recent open.
+  const stack: number[] = []
+  for (const m of translated.matchAll(TOKEN_RE)) {
+    const n = Number(m[2])
+    if (m[1] === '') stack.push(n)
+    else if (stack.pop() !== n) return false
+  }
+  return stack.length === 0
 }
 
 export function decodeToNodes(translated: string, slots: Element[]): Node[] {
   const doc = slots[0]?.ownerDocument ?? document
   const rootChildren: Node[] = []
-  const stack: { children: Node[]; el: Element | null }[] = [{ children: rootChildren, el: null }]
+  const stack: { children: Node[]; el: Element | null; n: number }[] = [
+    { children: rootChildren, el: null, n: 0 },
+  ]
   const top = () => stack[stack.length - 1]
   const pushText = (s: string) => {
     if (s) top().children.push(doc.createTextNode(s))
+  }
+  // Crossing close (validator rejects this upstream): degrade the top frame's
+  // element back to a literal open token so misnested slots never nest.
+  const unwrapTop = () => {
+    const frame = stack.pop()!
+    const parent = top()
+    parent.children.pop() // frame.el, pushed at open time, is always last
+    parent.children.push(doc.createTextNode(`⟦${frame.n}⟧`), ...frame.children)
   }
 
   let last = 0
@@ -49,13 +67,15 @@ export function decodeToNodes(translated: string, slots: Element[]): Node[] {
     pushText(translated.slice(last, m.index))
     last = m.index + m[0].length
     const isClose = m[1] === '/'
-    const slot = slots[Number(m[2]) - 1]
+    const n = Number(m[2])
+    const slot = slots[n - 1]
 
     if (!isClose && slot) {
       const el = slot.cloneNode(false) as Element
       top().children.push(el)
-      stack.push({ children: [], el })
-    } else if (isClose && slot && stack.length > 1 && top().el?.tagName === slot.tagName) {
+      stack.push({ children: [], el, n })
+    } else if (isClose && stack.findIndex((f) => f.n === n) > 0) {
+      while (top().n !== n) unwrapTop()
       const frame = stack.pop()!
       frame.el!.append(...frame.children)
     } else {
