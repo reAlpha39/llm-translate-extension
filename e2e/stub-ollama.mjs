@@ -1,9 +1,12 @@
-// Deterministic Ollama stub for E2E: "translates" by uppercasing text outside ⟦n⟧ tokens.
+// Deterministic Ollama stub for E2E: "translates" by prefixing «t» and uppercasing
+// text outside ⟦n⟧ tokens. The «t» prefix makes the transform NON-idempotent, so any
+// double-translation (e.g. a MutationObserver feedback loop) shows up as «t»«t»… and
+// fails assertions instead of hiding behind idempotent uppercasing.
 import http from 'node:http'
 
 const TOKEN_SPLIT = /(⟦\/?\d+⟧)/u
 const translate = (text) =>
-  text.split(TOKEN_SPLIT).map((part) => (TOKEN_SPLIT.test(part) ? part : part.toUpperCase())).join('')
+  '«t»' + text.split(TOKEN_SPLIT).map((part) => (TOKEN_SPLIT.test(part) ? part : part.toUpperCase())).join('')
 
 let mode = 'ok' // 'ok' | 'down'
 

@@ -10,8 +10,9 @@ test('full-page translate replaces blocks, keeps formatting; revert restores DOM
   const originalBody = await page.evaluate(() => document.body.innerHTML)
 
   await startTranslate(serviceWorker, FIXTURE_URL)
-  await expect(page.locator('h1')).toHaveText('WELCOME TO THE FIXTURE')
-  // Inline formatting intact: same link href, translated text inside it.
+  await expect(page.locator('h1')).toHaveText('«t»WELCOME TO THE FIXTURE')
+  // Inline formatting intact: same link href, translated text inside it. The «t»
+  // prefix sits at the block start (before "CLICK"), so the inline slots are clean.
   const link = page.locator('#rich a')
   await expect(link).toHaveText('HERE')
   await expect(link).toHaveAttribute('href', '/target')

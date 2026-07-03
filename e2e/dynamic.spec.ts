@@ -5,7 +5,7 @@ test('nodes appended after translation get translated too', async ({ context, se
   const page = await context.newPage()
   await page.goto(FIXTURE_URL)
   await startTranslate(serviceWorker, FIXTURE_URL)
-  await expect(page.locator('h1')).toHaveText('WELCOME TO THE FIXTURE')
+  await expect(page.locator('h1')).toHaveText('«t»WELCOME TO THE FIXTURE')
 
   await page.evaluate(() => {
     const p = document.createElement('p')
@@ -13,5 +13,5 @@ test('nodes appended after translation get translated too', async ({ context, se
     p.textContent = 'freshly added content'
     document.body.append(p)
   })
-  await expect(page.locator('#appended')).toHaveText('FRESHLY ADDED CONTENT')
+  await expect(page.locator('#appended')).toHaveText('«t»FRESHLY ADDED CONTENT')
 })

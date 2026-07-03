@@ -16,5 +16,5 @@ test('selecting text shows a translate bubble with the translation', async ({ co
   await page.locator('#plain').dispatchEvent('mouseup')
 
   await page.locator('#llmt-selection button').click() // Playwright pierces shadow DOM
-  await expect(page.locator('#llmt-selection')).toContainText('PLAIN PARAGRAPH TEXT')
+  await expect(page.locator('#llmt-selection')).toContainText('«t»PLAIN PARAGRAPH TEXT')
 })

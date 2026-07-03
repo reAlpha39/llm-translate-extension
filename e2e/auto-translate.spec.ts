@@ -8,5 +8,5 @@ test('registered origin translates on load without user action', async ({ contex
 
   const page = await context.newPage()
   await page.goto(FIXTURE_URL)
-  await expect(page.locator('h1')).toHaveText('WELCOME TO THE FIXTURE')
+  await expect(page.locator('h1')).toHaveText('«t»WELCOME TO THE FIXTURE')
 })
