@@ -1,0 +1,45 @@
+// Deterministic Ollama stub for E2E: "translates" by uppercasing text outside ⟦n⟧ tokens.
+import http from 'node:http'
+
+const TOKEN_SPLIT = /(⟦\/?\d+⟧)/u
+const translate = (text) =>
+  text.split(TOKEN_SPLIT).map((part) => (TOKEN_SPLIT.test(part) ? part : part.toUpperCase())).join('')
+
+let mode = 'ok' // 'ok' | 'down'
+
+export function startStubOllama(port = 11434) {
+  const server = http.createServer((req, res) => {
+    if (req.url === '/__config' && req.method === 'POST') {
+      let body = ''
+      req.on('data', (c) => (body += c))
+      req.on('end', () => {
+        mode = JSON.parse(body).mode
+        res.end('{"ok":true}')
+      })
+      return
+    }
+    if (mode === 'down') {
+      req.socket.destroy() // looks like connection refused / reset
+      return
+    }
+    if (req.url === '/api/tags') {
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ models: [{ name: 'fake-model:latest' }] }))
+      return
+    }
+    if (req.url === '/api/chat' && req.method === 'POST') {
+      let body = ''
+      req.on('data', (c) => (body += c))
+      req.on('end', () => {
+        const { messages } = JSON.parse(body)
+        const texts = JSON.parse(messages[1].content)
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify({ message: { role: 'assistant', content: JSON.stringify(texts.map(translate)) } }))
+      })
+      return
+    }
+    res.statusCode = 404
+    res.end()
+  })
+  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)))
+}
