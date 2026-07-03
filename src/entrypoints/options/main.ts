@@ -1,0 +1,69 @@
+import { browser } from 'wxt/browser'
+import type { WorkerResponses } from '@/lib/messages'
+import { getSettings } from '@/lib/settings'
+import { saveOptions } from './save'
+
+function el<T extends HTMLElement>(id: string): T {
+  return document.getElementById(id) as T
+}
+
+async function refreshModels(selected: string | null): Promise<void> {
+  const { models }: WorkerResponses['listModels'] = await browser.runtime.sendMessage({ type: 'listModels' })
+  const select = el<HTMLSelectElement>('model')
+  select.replaceChildren(
+    ...models.map((name) => {
+      const option = document.createElement('option')
+      option.value = name
+      option.textContent = name
+      return option
+    }),
+  )
+  el('model-hint').textContent = models.length
+    ? 'Models come from /api/tags on the configured endpoint.'
+    : 'No models found — is Ollama running? Try: ollama pull llama3.2'
+  if (selected && models.includes(selected)) select.value = selected
+}
+
+async function load(): Promise<void> {
+  const message = el('message')
+  try {
+    const settings = await getSettings()
+    el<HTMLInputElement>('endpoint').value = settings.endpoint
+    el<HTMLInputElement>('targetLang').value = settings.targetLang
+    el<HTMLInputElement>('maxSegments').value = String(settings.maxSegments)
+    el<HTMLInputElement>('maxChars').value = String(settings.maxChars)
+    await refreshModels(settings.model)
+  } catch (err) {
+    console.debug('[llmt] options load failed', err)
+    message.className = 'error'
+    message.textContent = 'Failed to load settings — reopen this page.'
+  }
+}
+
+el<HTMLFormElement>('form').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const message = el('message')
+  try {
+    const result = await saveOptions(
+      {
+        endpoint: el<HTMLInputElement>('endpoint').value,
+        model: el<HTMLSelectElement>('model').value || null,
+        targetLang: el<HTMLInputElement>('targetLang').value,
+        maxSegments: Number(el<HTMLInputElement>('maxSegments').value) || 10,
+        maxChars: Number(el<HTMLInputElement>('maxChars').value) || 1500,
+      },
+      (pattern) => browser.permissions.request({ origins: [pattern] }),
+    )
+    message.className = result.ok ? 'ok' : 'error'
+    message.textContent = result.ok ? 'Saved.' : result.error
+    if (result.ok) await refreshModels(el<HTMLSelectElement>('model').value || null) // reflect new endpoint
+  } catch (err) {
+    console.debug('[llmt] options save failed', err)
+    message.className = 'error'
+    message.textContent = 'Something went wrong — please try again.'
+  }
+})
+
+void load()
+
+export {}
