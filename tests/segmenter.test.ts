@@ -53,6 +53,17 @@ describe('findBlocks', () => {
     expect(blocks.map((b) => b.textContent)).toEqual(['Keep'])
   })
 
+  it('skips contenteditable variants but not contenteditable="false"', () => {
+    const blocks = findBlocks(
+      body(
+        '<div contenteditable="plaintext-only"><p>Draft</p></div>' +
+          '<div contenteditable><p>Bare</p></div>' +
+          '<div contenteditable="false"><p>Static text</p></div>',
+      ),
+    )
+    expect(blocks.map((b) => b.textContent)).toEqual(['Static text'])
+  })
+
   it('skips empty and non-translatable (regex-gated) blocks', () => {
     const blocks = findBlocks(body('<p>   </p><p>42</p><p>https://a.io</p><p>Real text</p>'))
     expect(blocks.map((b) => b.textContent)).toEqual(['Real text'])

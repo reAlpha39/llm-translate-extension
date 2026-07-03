@@ -1,5 +1,5 @@
 export const SKIP_SELECTOR =
-  'script,style,code,pre,noscript,svg,textarea,input,[contenteditable=""],[contenteditable="true"],[translate="no"],.notranslate'
+  'script,style,code,pre,noscript,svg,textarea,input,[contenteditable]:not([contenteditable="false"]),[translate="no"],.notranslate'
 
 const INLINE_TAGS = new Set([
   'a', 'abbr', 'b', 'bdi', 'bdo', 'br', 'cite', 'del', 'em', 'i', 'ins', 'kbd',
