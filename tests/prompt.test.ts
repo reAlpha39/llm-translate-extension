@@ -9,6 +9,9 @@ describe('languageName', () => {
   it('falls back to the code for unknown input', () => {
     expect(languageName('zz-weird')).toBe('zz-weird')
   })
+  it('resolves region-qualified codes to full names', () => {
+    expect(languageName('ja-JP')).toBe('Japanese (Japan)')
+  })
 })
 
 describe('buildMessages', () => {

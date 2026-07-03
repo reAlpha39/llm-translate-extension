@@ -5,10 +5,7 @@ export interface ChatMessage {
 
 export function languageName(code: string): string {
   try {
-    const result = new Intl.DisplayNames(['en'], { type: 'language' }).of(code)
-    // Fallback if result contains parentheses (indicator of unrecognized code like 'zz (WEIRD)')
-    if (!result || result.includes('(')) return code
-    return result
+    return new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' }).of(code) ?? code
   } catch {
     return code
   }
