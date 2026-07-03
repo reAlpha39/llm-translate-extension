@@ -25,66 +25,79 @@ async function pageStatus(tabId: number | undefined): Promise<PageStatus | null>
 }
 
 async function render(): Promise<void> {
-  const tabId = await targetTabId()
-  const [settings, ping, status] = await Promise.all([
-    getSettings(),
-    browser.runtime.sendMessage({ type: 'pingOllama' }) as Promise<PingResult>,
-    pageStatus(tabId),
-  ])
-  const view = popupViewModel(ping, settings, status)
+  try {
+    const tabId = await targetTabId()
+    const [settings, ping, status] = await Promise.all([
+      getSettings(),
+      browser.runtime.sendMessage({ type: 'pingOllama' }) as Promise<PingResult>,
+      pageStatus(tabId),
+    ])
+    const view = popupViewModel(ping, settings, status)
 
-  for (const id of ['section-down', 'section-no-model', 'section-model-missing', 'section-ready']) {
-    el(id).classList.add('hidden')
-  }
-
-  if (view.kind === 'ollama-down') {
-    el('section-down').classList.remove('hidden')
-    el('guidance').replaceChildren(
-      ...view.guidance.map((line) => {
-        const li = document.createElement('li')
-        li.textContent = line
-        return li
-      }),
-    )
-    return
-  }
-  if (view.kind === 'no-model') {
-    el('section-no-model').classList.remove('hidden')
-    return
-  }
-  if (view.kind === 'model-missing') {
-    el('section-model-missing').classList.remove('hidden')
-    el('pull-command').textContent = view.pullCommand
-    return
-  }
-
-  el('section-ready').classList.remove('hidden')
-  el('model-line').textContent = `Model: ${settings.model} → ${settings.targetLang}`
-  el('counts').textContent = view.countsLine
-  el<HTMLButtonElement>('revert').classList.toggle('hidden', !view.canRevert)
-
-  const tab = tabId === undefined ? undefined : await browser.tabs.get(tabId)
-  if (tab?.url) {
-    const origin = new URL(tab.url).origin
-    const { enabled }: WorkerResponses['getAutoTranslate'] = await browser.runtime.sendMessage({
-      type: 'getAutoTranslate',
-      origin,
-    })
-    el<HTMLInputElement>('auto').checked = enabled
-    el<HTMLInputElement>('auto').onchange = async (event) => {
-      await browser.runtime.sendMessage({
-        type: 'setAutoTranslate',
-        origin,
-        enabled: (event.target as HTMLInputElement).checked,
-      })
+    el('error').classList.add('hidden')
+    for (const id of ['section-down', 'section-no-model', 'section-model-missing', 'section-ready']) {
+      el(id).classList.add('hidden')
     }
+
+    if (view.kind === 'ollama-down') {
+      el('section-down').classList.remove('hidden')
+      el('guidance').replaceChildren(
+        ...view.guidance.map((line) => {
+          const li = document.createElement('li')
+          li.textContent = line
+          return li
+        }),
+      )
+      return
+    }
+    if (view.kind === 'no-model') {
+      el('section-no-model').classList.remove('hidden')
+      return
+    }
+    if (view.kind === 'model-missing') {
+      el('section-model-missing').classList.remove('hidden')
+      el('pull-command').textContent = view.pullCommand
+      return
+    }
+
+    el('section-ready').classList.remove('hidden')
+    el('model-line').textContent = `Model: ${settings.model} → ${settings.targetLang}`
+    el('counts').textContent = view.countsLine
+    el<HTMLButtonElement>('revert').classList.toggle('hidden', !view.canRevert)
+
+    const tab = tabId === undefined ? undefined : await browser.tabs.get(tabId)
+    if (tab?.url) {
+      const origin = new URL(tab.url).origin
+      const { enabled }: WorkerResponses['getAutoTranslate'] = await browser.runtime.sendMessage({
+        type: 'getAutoTranslate',
+        origin,
+      })
+      el<HTMLInputElement>('auto').checked = enabled
+      el<HTMLInputElement>('auto').onchange = async (event) => {
+        await browser.runtime.sendMessage({
+          type: 'setAutoTranslate',
+          origin,
+          enabled: (event.target as HTMLInputElement).checked,
+        })
+      }
+    }
+  } catch (err) {
+    console.debug('[llmt] popup render failed', err)
+    for (const id of ['section-down', 'section-no-model', 'section-model-missing', 'section-ready']) {
+      el(id).classList.add('hidden')
+    }
+    el('error').classList.remove('hidden')
   }
 }
 
 async function sendToTab(type: 'startTranslate' | 'revert'): Promise<void> {
-  const tabId = await targetTabId()
-  if (tabId !== undefined) await browser.tabs.sendMessage(tabId, { type })
-  await render()
+  try {
+    const tabId = await targetTabId()
+    if (tabId !== undefined) await browser.tabs.sendMessage(tabId, { type })
+    await render()
+  } catch (err) {
+    console.debug('[llmt] sendToTab failed', err)
+  }
 }
 
 el('translate').addEventListener('click', () => void sendToTab('startTranslate'))
