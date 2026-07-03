@@ -60,7 +60,10 @@ export class SegmentRegistry {
     }
     this.records = new Map()
     this.known = new WeakSet()
-    this.nextId = 1
+    // Deliberately NOT resetting nextId: drain loops are not cancelled on revert, so
+    // a batch can still be in flight. Keeping ids monotonic across generations means a
+    // stale response addresses ids that no longer exist (harmless no-op) instead of
+    // colliding with a freshly-collected record and applying the wrong translation.
   }
 
   counts(): { translated: number; skipped: number; pending: number } {

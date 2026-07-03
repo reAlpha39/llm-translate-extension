@@ -154,6 +154,41 @@ describe('TranslationSession', () => {
     )
   })
 
+  it('drops a stale in-flight batch after revert + retranslate (no corruption)', async () => {
+    fakeBrowser.reset()
+    document.body.innerHTML = '<h1>original text</h1>'
+    let releaseStale!: (v: unknown) => void
+    const staleResponse = new Promise((r) => (releaseStale = r))
+    let call = 0
+    fakeBrowser.runtime.onMessage.addListener((raw: unknown) => {
+      const msg = raw as WorkerRequest
+      if (msg.type !== 'translateSegments') return
+      call++
+      if (call === 1) return staleResponse // first batch hangs in-flight
+      return Promise.resolve({
+        results: msg.segments.map((s) => ({ id: s.id, translated: uppercaseOutsideTokens(s.text) })),
+        ollamaDown: false,
+      })
+    })
+
+    const session = new TranslationSession()
+    const first = session.start() // in-flight on the hanging first batch
+    await flushMacrotasks(2)
+    expect(call).toBe(1)
+
+    session.revert() // revert while the first batch is still in flight
+    document.body.innerHTML = '<h1>new content</h1>'
+    await session.start() // retranslate the replaced content
+
+    // The stale response carries an OLD id with STALE text. It must not land on the
+    // new record (which would leave the wrong text and block the correct one).
+    releaseStale({ results: [{ id: 1, translated: 'STALE OLD' }], ollamaDown: false })
+    await first
+    await flushMacrotasks()
+
+    expect(document.querySelector('h1')?.textContent).toBe('NEW CONTENT')
+  })
+
   it('does not re-collect decoded inline clones as phantom segments (real MutationObserver)', async () => {
     // Use the REAL observer: apply()'s replaceChildren must not feed the decoded
     // inline clones back into collect() as fragment segments.

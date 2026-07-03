@@ -73,6 +73,19 @@ describe('revertAll', () => {
     registry.revertAll()
     expect(registry.collect(document.body)).toHaveLength(3)
   })
+
+  it('does not reuse ids across revert so a stale in-flight result cannot hit a new record', () => {
+    const first = registry.collect(document.body)
+    registry.apply(first[0].id, 'Título')
+    registry.revertAll()
+    const second = registry.collect(document.body)
+    // New generation must not reuse the previous ids…
+    const firstIds = new Set(first.map((r) => r.id))
+    expect(second.some((r) => firstIds.has(r.id))).toBe(false)
+    // …so a stale result addressed to an old id is a harmless no-op, not corruption.
+    expect(registry.apply(first[0].id, 'STALE')).toBe(false)
+    expect(document.querySelector('h1')?.textContent).toBe('Title')
+  })
 })
 
 describe('counts', () => {
