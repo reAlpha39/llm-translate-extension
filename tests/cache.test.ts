@@ -1,0 +1,50 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeBrowser } from 'wxt/testing'
+import { cacheKey, TranslationCache } from '../src/lib/cache'
+
+beforeEach(() => {
+  fakeBrowser.reset()
+})
+
+describe('cacheKey', () => {
+  it('is deterministic', async () => {
+    expect(await cacheKey('m', 'es', 'hello')).toBe(await cacheKey('m', 'es', 'hello'))
+  })
+  it('differs by model, lang, and text', async () => {
+    const base = await cacheKey('m', 'es', 'hello')
+    expect(await cacheKey('m2', 'es', 'hello')).not.toBe(base)
+    expect(await cacheKey('m', 'fr', 'hello')).not.toBe(base)
+    expect(await cacheKey('m', 'es', 'hello!')).not.toBe(base)
+  })
+  it('separator prevents boundary collisions', async () => {
+    expect(await cacheKey('ab', 'c', 'x')).not.toBe(await cacheKey('a', 'bc', 'x'))
+  })
+})
+
+describe('TranslationCache', () => {
+  it('misses then hits', async () => {
+    const c = new TranslationCache(10)
+    expect(await c.get('k1')).toBeUndefined()
+    await c.set('k1', 'hola')
+    expect(await c.get('k1')).toBe('hola')
+  })
+
+  it('evicts LRU to session storage and reads it back', async () => {
+    const c = new TranslationCache(2)
+    await c.set('k1', 'v1')
+    await c.set('k2', 'v2')
+    await c.set('k3', 'v3') // evicts k1 → session
+    expect((await fakeBrowser.storage.session.get('tc:k1'))['tc:k1']).toBe('v1')
+    expect(await c.get('k1')).toBe('v1') // session fallback still serves it
+  })
+
+  it('get refreshes recency (k1 read → k2 is LRU)', async () => {
+    const c = new TranslationCache(2)
+    await c.set('k1', 'v1')
+    await c.set('k2', 'v2')
+    await c.get('k1')
+    await c.set('k3', 'v3') // evicts k2, not k1
+    expect((await fakeBrowser.storage.session.get('tc:k2'))['tc:k2']).toBe('v2')
+    expect((await fakeBrowser.storage.session.get('tc:k1'))['tc:k1']).toBeUndefined()
+  })
+})
