@@ -1,0 +1,99 @@
+import { browser } from 'wxt/browser'
+import type { PageStatus, PingResult, WorkerResponses } from '@/lib/messages'
+import { popupViewModel } from '@/lib/popupViewModel'
+import { getSettings } from '@/lib/settings'
+
+function el<T extends HTMLElement>(id: string): T {
+  return document.getElementById(id) as T
+}
+
+/** E2E can pin a tab with ?tabId=N (the popup page itself is the active tab there). */
+async function targetTabId(): Promise<number | undefined> {
+  const fromQuery = new URLSearchParams(location.search).get('tabId')
+  if (fromQuery) return Number(fromQuery)
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
+  return tab?.id
+}
+
+async function pageStatus(tabId: number | undefined): Promise<PageStatus | null> {
+  if (tabId === undefined) return null
+  try {
+    return await browser.tabs.sendMessage(tabId, { type: 'getPageStatus' })
+  } catch {
+    return null // no content script in this tab (chrome://, store, …)
+  }
+}
+
+async function render(): Promise<void> {
+  const tabId = await targetTabId()
+  const [settings, ping, status] = await Promise.all([
+    getSettings(),
+    browser.runtime.sendMessage({ type: 'pingOllama' }) as Promise<PingResult>,
+    pageStatus(tabId),
+  ])
+  const view = popupViewModel(ping, settings, status)
+
+  for (const id of ['section-down', 'section-no-model', 'section-model-missing', 'section-ready']) {
+    el(id).classList.add('hidden')
+  }
+
+  if (view.kind === 'ollama-down') {
+    el('section-down').classList.remove('hidden')
+    el('guidance').replaceChildren(
+      ...view.guidance.map((line) => {
+        const li = document.createElement('li')
+        li.textContent = line
+        return li
+      }),
+    )
+    return
+  }
+  if (view.kind === 'no-model') {
+    el('section-no-model').classList.remove('hidden')
+    return
+  }
+  if (view.kind === 'model-missing') {
+    el('section-model-missing').classList.remove('hidden')
+    el('pull-command').textContent = view.pullCommand
+    return
+  }
+
+  el('section-ready').classList.remove('hidden')
+  el('model-line').textContent = `Model: ${settings.model} → ${settings.targetLang}`
+  el('counts').textContent = view.countsLine
+  el<HTMLButtonElement>('revert').classList.toggle('hidden', !view.canRevert)
+
+  const tab = tabId === undefined ? undefined : await browser.tabs.get(tabId)
+  if (tab?.url) {
+    const origin = new URL(tab.url).origin
+    const { enabled }: WorkerResponses['getAutoTranslate'] = await browser.runtime.sendMessage({
+      type: 'getAutoTranslate',
+      origin,
+    })
+    el<HTMLInputElement>('auto').checked = enabled
+    el<HTMLInputElement>('auto').onchange = async (event) => {
+      await browser.runtime.sendMessage({
+        type: 'setAutoTranslate',
+        origin,
+        enabled: (event.target as HTMLInputElement).checked,
+      })
+    }
+  }
+}
+
+async function sendToTab(type: 'startTranslate' | 'revert'): Promise<void> {
+  const tabId = await targetTabId()
+  if (tabId !== undefined) await browser.tabs.sendMessage(tabId, { type })
+  await render()
+}
+
+el('translate').addEventListener('click', () => void sendToTab('startTranslate'))
+el('revert').addEventListener('click', () => void sendToTab('revert'))
+el('open-options-1').addEventListener('click', () => void browser.runtime.openOptionsPage())
+el('open-options-2').addEventListener('click', () => void browser.runtime.openOptionsPage())
+
+void render()
+const REFRESH_MS = 1000
+setInterval(() => void render(), REFRESH_MS) // live progress while translating
+
+export {}

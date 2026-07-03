@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>LLM Translate</title>
+    <style>
+      body { width: 300px; margin: 0; font: 13px/1.5 system-ui; color: #111827; }
+      main { padding: 12px; display: grid; gap: 10px; }
+      h1 { font-size: 14px; margin: 0; }
+      button { padding: 6px 12px; border: 0; border-radius: 6px; cursor: pointer; font: inherit; }
+      #translate { background: #3b82f6; color: white; }
+      #revert { background: #e5e7eb; }
+      code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; user-select: all; }
+      .muted { color: #6b7280; }
+      .hidden { display: none; }
+      label { display: flex; gap: 6px; align-items: center; }
+      ul { margin: 0; padding-left: 18px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>LLM Translate</h1>
+      <section id="section-down" class="hidden">
+        <p><strong>Ollama not detected.</strong></p>
+        <ul id="guidance"></ul>
+      </section>
+      <section id="section-no-model" class="hidden">
+        <p>No model selected. Pick one of your installed models in options.</p>
+        <button id="open-options-1">Open options</button>
+      </section>
+      <section id="section-model-missing" class="hidden">
+        <p>Model not installed: <code id="pull-command"></code></p>
+        <button id="open-options-2">Open options</button>
+      </section>
+      <section id="section-ready" class="hidden">
+        <p class="muted" id="model-line"></p>
+        <button id="translate">Translate page</button>
+        <button id="revert" class="hidden">Show original</button>
+        <p class="muted" id="counts"></p>
+        <label><input type="checkbox" id="auto" /> Always translate this site</label>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
