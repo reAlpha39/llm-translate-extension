@@ -135,4 +135,25 @@ describe('translateSegments', () => {
     await translateSegments(segments, deps(chat))
     expect(peak).toBeLessThanOrEqual(2)
   })
+
+  it('shares the in-flight cap across concurrent translateSegments calls (global max 2)', async () => {
+    let inFlight = 0
+    let peak = 0
+    const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
+      inFlight++
+      peak = Math.max(peak, inFlight)
+      await new Promise((r) => setTimeout(r, 20))
+      inFlight--
+      const texts = JSON.parse(messages[1].content) as string[]
+      return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
+    })
+    const batchOf = (base: number) =>
+      Array.from({ length: 30 }, (_, i) => ({ id: base + i, text: `s${base + i}` }))
+    // Two concurrent callers (mirrors DRAIN_WORKERS + selection popup) share one semaphore.
+    await Promise.all([
+      translateSegments(batchOf(0), { settings, cache: new TranslationCache(100), chat }),
+      translateSegments(batchOf(100), { settings, cache: new TranslationCache(100), chat }),
+    ])
+    expect(peak).toBeLessThanOrEqual(2)
+  })
 })
