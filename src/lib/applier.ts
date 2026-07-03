@@ -1,0 +1,77 @@
+import { decodeToNodes, encodeBlock, validateTokens } from './placeholder'
+import { findBlocks } from './segmenter'
+
+export type SegmentState = 'pending' | 'done' | 'skipped'
+
+export interface SegmentRecord {
+  id: number
+  block: Element
+  text: string
+  slots: Element[]
+  originalChildren: Node[]
+  state: SegmentState
+}
+
+export class SegmentRegistry {
+  private records = new Map<number, SegmentRecord>()
+  private known = new WeakSet<Element>()
+  private nextId = 1
+
+  collect(root: Element): SegmentRecord[] {
+    const fresh: SegmentRecord[] = []
+    for (const block of findBlocks(root)) {
+      if (this.known.has(block)) continue
+      this.known.add(block)
+      const { text, slots } = encodeBlock(block)
+      const record: SegmentRecord = {
+        id: this.nextId++,
+        block,
+        text,
+        slots,
+        originalChildren: Array.from(block.childNodes),
+        state: 'pending',
+      }
+      this.records.set(record.id, record)
+      fresh.push(record)
+    }
+    return fresh
+  }
+
+  apply(id: number, translated: string | null): boolean {
+    const record = this.records.get(id)
+    if (!record || record.state !== 'pending') return false
+    if (translated === null || !validateTokens(record.text, translated)) {
+      record.state = 'skipped'
+      console.debug('[llmt] segment kept original (skipped)', id)
+      return false
+    }
+    record.block.replaceChildren(...decodeToNodes(translated, record.slots))
+    record.block.setAttribute('data-llmt', 'done')
+    record.state = 'done'
+    return true
+  }
+
+  revertAll(): void {
+    for (const record of this.records.values()) {
+      if (record.state === 'done') {
+        record.block.replaceChildren(...record.originalChildren)
+        record.block.removeAttribute('data-llmt')
+      }
+    }
+    this.records = new Map()
+    this.known = new WeakSet()
+    this.nextId = 1
+  }
+
+  counts(): { translated: number; skipped: number; pending: number } {
+    let translated = 0
+    let skipped = 0
+    let pending = 0
+    for (const r of this.records.values()) {
+      if (r.state === 'done') translated++
+      else if (r.state === 'skipped') skipped++
+      else pending++
+    }
+    return { translated, skipped, pending }
+  }
+}

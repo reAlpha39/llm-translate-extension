@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { SegmentRegistry } from '../src/lib/applier'
+
+const PAGE = '<h1>Title</h1><p>click <a href="/x">here</a> now</p><p>Second</p>'
+
+let registry: SegmentRegistry
+
+beforeEach(() => {
+  document.body.innerHTML = PAGE
+  registry = new SegmentRegistry()
+})
+
+describe('collect', () => {
+  it('collects blocks with encoded text and incrementing ids', () => {
+    const records = registry.collect(document.body)
+    expect(records.map((r) => r.text)).toEqual(['Title', 'click ⟦1⟧here⟦/1⟧ now', 'Second'])
+    expect(records.map((r) => r.id)).toEqual([1, 2, 3])
+  })
+
+  it('does not re-collect known blocks, but picks up new ones', () => {
+    registry.collect(document.body)
+    document.body.insertAdjacentHTML('beforeend', '<p>Appended</p>')
+    const fresh = registry.collect(document.body)
+    expect(fresh).toHaveLength(1)
+    expect(fresh[0].text).toBe('Appended')
+    expect(fresh[0].id).toBe(4)
+  })
+})
+
+describe('apply', () => {
+  it('replaces block content, preserving inline structure and attributes', () => {
+    const [, linkRec] = registry.collect(document.body)
+    expect(registry.apply(linkRec.id, '⟦1⟧aquí⟦/1⟧ haz clic')).toBe(true)
+    const p = document.querySelectorAll('p')[0]
+    expect(p.innerHTML).toBe('<a href="/x">aquí</a> haz clic')
+    expect(p.getAttribute('data-llmt')).toBe('done')
+  })
+
+  it('marks skipped on null and keeps original text', () => {
+    const [title] = registry.collect(document.body)
+    expect(registry.apply(title.id, null)).toBe(false)
+    expect(document.querySelector('h1')?.textContent).toBe('Title')
+    expect(registry.counts().skipped).toBe(1)
+  })
+
+  it('marks skipped on token-mangled translation (revalidation)', () => {
+    const [, linkRec] = registry.collect(document.body)
+    expect(registry.apply(linkRec.id, 'aquí haz clic')).toBe(false) // tokens dropped
+    expect(document.querySelectorAll('p')[0].textContent).toBe('click here now')
+  })
+
+  it('ignores unknown or already-applied ids', () => {
+    const [title] = registry.collect(document.body)
+    registry.apply(title.id, 'Título')
+    expect(registry.apply(title.id, 'Otra vez')).toBe(false)
+    expect(registry.apply(999, 'x')).toBe(false)
+  })
+})
+
+describe('revertAll', () => {
+  it('restores the exact original DOM', () => {
+    const before = document.body.innerHTML
+    const records = registry.collect(document.body)
+    registry.apply(records[0].id, 'Título')
+    registry.apply(records[1].id, '⟦1⟧aquí⟦/1⟧ haz clic')
+    registry.revertAll()
+    expect(document.body.innerHTML).toBe(before)
+    expect(registry.counts()).toEqual({ translated: 0, skipped: 0, pending: 0 })
+  })
+
+  it('after revert, blocks can be collected again', () => {
+    registry.collect(document.body)
+    registry.revertAll()
+    expect(registry.collect(document.body)).toHaveLength(3)
+  })
+})
+
+describe('counts', () => {
+  it('tracks translated / skipped / pending', () => {
+    const records = registry.collect(document.body)
+    registry.apply(records[0].id, 'Título')
+    registry.apply(records[1].id, null)
+    expect(registry.counts()).toEqual({ translated: 1, skipped: 1, pending: 1 })
+  })
+})
