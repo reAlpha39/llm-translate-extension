@@ -112,16 +112,11 @@ describe('TranslationSession', () => {
     const session = new TranslationSession()
     await session.start()
     expect(session.status().state).toBe('done')
-    // findBlocks never accepts the collect() root itself, so mirror a real SPA
-    // insertion: a container subtree whose descendant is the new block.
-    document.body.insertAdjacentHTML(
-      'beforeend',
-      '<div id="late-wrap"><p id="late">fresh content</p></div>',
-    )
+    document.body.insertAdjacentHTML('beforeend', '<p id="late">fresh content</p>')
     // second FakeObserver instance is the MutationObserver (IO constructed first in start())
     const mutationObserver = FakeObserver.instances[1]
     mutationObserver.callback([
-      { addedNodes: [document.getElementById('late-wrap')!] } as unknown as MutationRecord,
+      { addedNodes: [document.getElementById('late')!] } as unknown as MutationRecord,
     ])
     await vi.waitFor(() =>
       expect(document.getElementById('late')?.textContent).toBe('FRESH CONTENT'),

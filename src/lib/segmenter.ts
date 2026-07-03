@@ -31,7 +31,7 @@ export function findBlocks(root: Element): Element[] {
   const blocks: Element[] = []
   const visit = (el: Element): void => {
     if (el.matches(SKIP_SELECTOR)) return
-    if (isInlineOnly(el) && el !== root) {
+    if (isInlineOnly(el)) {
       if (!isSkippableText(el.textContent ?? '')) blocks.push(el)
       return // never descend into an accepted block
     }

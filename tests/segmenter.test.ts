@@ -68,6 +68,13 @@ describe('findBlocks', () => {
     const blocks = findBlocks(body('<p>   </p><p>42</p><p>https://a.io</p><p>Real text</p>'))
     expect(blocks.map((b) => b.textContent)).toEqual(['Real text'])
   })
+
+  it('accepts a bare block element passed as root (mutation pipeline case)', () => {
+    const p = document.createElement('p')
+    p.textContent = 'directly added paragraph'
+    const blocks = findBlocks(p)
+    expect(blocks).toEqual([p])
+  })
 })
 
 describe('isSkippableText', () => {
