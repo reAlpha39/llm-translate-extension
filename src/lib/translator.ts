@@ -31,7 +31,7 @@ function makeSemaphore(limit: number) {
 
 // Module-scoped so ALL concurrent callers share the cap: the content script runs
 // DRAIN_WORKERS translateSegments loops plus selection-popup calls at once, and the
-// Global Constraint is a hard "max 2 in-flight Ollama requests" across the process.
+// Global Constraint is a hard "max 2 in-flight provider requests" across the process.
 const withSlot = makeSemaphore(MAX_IN_FLIGHT)
 
 export async function translateSegments(

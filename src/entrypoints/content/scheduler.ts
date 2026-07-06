@@ -107,7 +107,7 @@ export class TranslationSession {
         return
       }
 
-      // When Ollama went down, null results are retryable — do NOT mark them
+      // When the provider went down, null results are retryable — do NOT mark them
       // skipped; keep them queued so Retry can re-translate them.
       const retryable = response.providerDown
         ? new Set(response.results.filter((r) => r.translated === null).map((r) => r.id))
