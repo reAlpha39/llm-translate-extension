@@ -157,4 +157,14 @@ describe('translateSegments', () => {
     ])
     expect(peak).toBeLessThanOrEqual(2)
   })
+
+  it('passes settings.apiKey to chat as the 4th argument', async () => {
+    const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
+      const texts = JSON.parse(messages[1].content) as string[]
+      return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
+    })
+    const keyed: Settings = { ...settings, apiKey: 'sk-abc' }
+    await translateSegments([{ id: 1, text: 'hi' }], { settings: keyed, cache: new TranslationCache(10), chat })
+    expect(chat).toHaveBeenCalledWith('http://localhost:11434', 'llama3.2', expect.any(Array), 'sk-abc')
+  })
 })

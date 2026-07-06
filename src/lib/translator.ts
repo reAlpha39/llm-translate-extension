@@ -62,7 +62,7 @@ export async function translateSegments(
     }
     const texts = batch.map((s) => s.text)
     const response = await withSlot(() =>
-      deps.chat(settings.endpoint, model, buildMessages(texts, settings.targetLang, corrective)),
+      deps.chat(settings.endpoint, model, buildMessages(texts, settings.targetLang, corrective), settings.apiKey),
     )
 
     if (!response.ok) {

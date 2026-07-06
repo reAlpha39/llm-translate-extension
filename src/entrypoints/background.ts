@@ -11,7 +11,7 @@ export default defineBackground(() => {
 
   async function ping(): Promise<PingResult> {
     const settings = await getSettings()
-    const result = await listModels(settings.endpoint)
+    const result = await listModels(settings.endpoint, settings.apiKey)
     if (!result.ok) {
       return { ok: false, status: result.error.status ?? null }
     }
@@ -31,7 +31,8 @@ export default defineBackground(() => {
         return ping()
       case 'listModels':
         return (async () => {
-          const r = await listModels((await getSettings()).endpoint)
+          const settings = await getSettings()
+          const r = await listModels(settings.endpoint, settings.apiKey)
           return { models: r.ok ? r.models : [] }
         })()
       case 'getAutoTranslate':
