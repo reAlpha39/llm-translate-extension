@@ -6,7 +6,16 @@ describe('normalizeEndpoint', () => {
     expect(normalizeEndpoint('http://localhost:11434/')).toBe('http://localhost:11434')
     expect(normalizeEndpoint('  https://ollama.lan:11434  ')).toBe('https://ollama.lan:11434')
   })
-  it.each(['', 'not a url', 'ftp://x', 'localhost:11434'])('rejects %j', (input) => {
+  it('auto-prepends http:// when no scheme is given', () => {
+    expect(normalizeEndpoint('100.64.118.182:1234')).toBe('http://100.64.118.182:1234')
+    expect(normalizeEndpoint('localhost:11434')).toBe('http://localhost:11434')
+  })
+  it('strips a trailing /v1 so the transport suffix never doubles', () => {
+    expect(normalizeEndpoint('http://host:1234/v1')).toBe('http://host:1234')
+    expect(normalizeEndpoint('http://host:1234/v1/')).toBe('http://host:1234')
+    expect(normalizeEndpoint('192.168.1.2:1234/v1')).toBe('http://192.168.1.2:1234')
+  })
+  it.each(['', 'not a url', 'ftp://x', 'nope'])('rejects %j', (input) => {
     expect(normalizeEndpoint(input)).toBeNull()
   })
 })
