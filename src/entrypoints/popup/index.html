@@ -22,15 +22,16 @@
       <h1>LLM Translate</h1>
       <p id="error" class="hidden">Extension error — reopen the popup.</p>
       <section id="section-down" class="hidden">
-        <p><strong>Ollama not detected.</strong></p>
+        <p><strong>LLM server not detected.</strong></p>
         <ul id="guidance"></ul>
       </section>
       <section id="section-no-model" class="hidden">
-        <p>No model selected. Pick one of your installed models in options.</p>
+        <p>No model selected. Pick one of your available models in options.</p>
         <button id="open-options-1">Open options</button>
       </section>
       <section id="section-model-missing" class="hidden">
-        <p>Model not installed: <code id="pull-command"></code></p>
+        <p>Selected model <code id="missing-model"></code> isn't available on the server.</p>
+        <p class="muted">Load it in LM Studio, or pull it with Ollama.</p>
         <button id="open-options-2">Open options</button>
       </section>
       <section id="section-ready" class="hidden">

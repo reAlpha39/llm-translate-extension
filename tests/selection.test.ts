@@ -114,7 +114,7 @@ describe('initSelectionPopup', () => {
     })
   })
 
-  it('shows Ollama offline message when providerDown is true', async () => {
+  it('shows the offline message when providerDown is true', async () => {
     fakeBrowser.runtime.onMessage.addListener(() =>
       Promise.resolve({
         results: [],
@@ -125,7 +125,7 @@ describe('initSelectionPopup', () => {
     const host = document.getElementById('llmt-selection')!
     host.shadowRoot!.querySelector('button')!.click()
     await vi.waitFor(() => {
-      expect(host.shadowRoot!.textContent).toContain('Ollama offline — is `ollama serve` running?')
+      expect(host.shadowRoot!.textContent).toContain('LLM server offline — start it and retry.')
     })
   })
 })

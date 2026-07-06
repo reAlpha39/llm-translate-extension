@@ -75,7 +75,7 @@ export function initSelectionPopup(): void {
       }
       if (!current.host.isConnected) return // dismissed or replaced while in flight
       current.showText(
-        translated ?? (offline ? 'Ollama offline — is `ollama serve` running?' : 'Translation failed'),
+        translated ?? (offline ? 'LLM server offline — start it and retry.' : 'Translation failed'),
       )
     })
   })

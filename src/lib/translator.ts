@@ -66,10 +66,10 @@ export async function translateSegments(
     )
 
     if (!response.ok) {
-      // unreachable/timeout/forbidden all mean "Ollama can't be reached right now"
-      // (server down, or a revoked optional permission / OLLAMA_ORIGINS misconfig
-      // returning 403). Per spec these surface as the paused "Ollama not detected"
-      // state with Retry — never a silent skip. Other http errors stay non-fatal.
+      // unreachable/timeout/forbidden all mean "the provider can't be reached right now"
+      // (server down, or a revoked permission / rejected key returning 401/403). Per spec
+      // these surface as the paused "LLM server not detected" state with Retry — never a
+      // silent skip. Other http errors stay non-fatal.
       const kind = response.error.kind
       if (kind === 'unreachable' || kind === 'timeout' || kind === 'forbidden') providerDown = true
       for (const seg of batch) results.set(seg.id, null)

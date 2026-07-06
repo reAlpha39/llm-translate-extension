@@ -18,7 +18,7 @@ export type WorkerRequest =
 
 export type PingResult =
   | { ok: true; models: string[]; modelInstalled: boolean }
-  | { ok: false; status: number | null } // status 403 → OLLAMA_ORIGINS guidance; null → unreachable/no permission
+  | { ok: false; status: number | null } // 401/403 → auth/permission guidance; null → unreachable/no permission
 
 export interface WorkerResponses {
   translateSegments: { results: SegmentResult[]; providerDown: boolean }

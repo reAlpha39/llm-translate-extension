@@ -36,7 +36,7 @@ export function showOfflineToast(onRetry: () => void): void {
       'padding:10px 14px;border-radius:8px;font:13px/1.4 system-ui;display:flex;gap:10px;align-items:center;' +
       'box-shadow:0 4px 12px rgba(0,0,0,.35)',
   )
-  wrap.append('Translation paused — Ollama offline')
+  wrap.append('Translation paused — LLM server offline')
   const button = document.createElement('button')
   button.textContent = 'Retry'
   button.setAttribute(

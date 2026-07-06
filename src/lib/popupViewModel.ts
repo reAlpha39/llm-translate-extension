@@ -2,9 +2,9 @@ import type { PageStatus, PingResult } from './messages'
 import { DEFAULT_ENDPOINT, type Settings } from './settings'
 
 export type PopupView =
-  | { kind: 'ollama-down'; guidance: string[] }
+  | { kind: 'provider-down'; guidance: string[] }
   | { kind: 'no-model' }
-  | { kind: 'model-missing'; pullCommand: string }
+  | { kind: 'model-missing'; model: string }
   | { kind: 'ready'; state: PageStatus['state']; countsLine: string; canRevert: boolean }
 
 const IDLE: PageStatus = { state: 'idle', translated: 0, skipped: 0, pending: 0 }
@@ -12,24 +12,25 @@ const IDLE: PageStatus = { state: 'idle', translated: 0, skipped: 0, pending: 0 
 export function popupViewModel(ping: PingResult, settings: Settings, status: PageStatus | null): PopupView {
   if (!ping.ok) {
     const guidance = [
-      'Start Ollama: run `ollama serve` in a terminal.',
-      'No Ollama yet? Install it: https://ollama.com/download',
+      'Start your LLM server: launch LM Studio and enable its local server, or run `ollama serve`.',
+      "Then load a model and confirm the endpoint in this extension's options.",
     ]
-    if (ping.status === 403) {
+    if (ping.status === 401 || ping.status === 403) {
       guidance.push(
-        'Got 403? Allow the extension origin: set OLLAMA_ORIGINS=chrome-extension://* before starting Ollama.',
+        `Server rejected the request (${ping.status}): check the API key in options, ` +
+          'or for Ollama set OLLAMA_ORIGINS=chrome-extension://* before starting it.',
       )
     }
     if (new URL(settings.endpoint).origin !== new URL(DEFAULT_ENDPOINT).origin) {
       guidance.push(
-        `Remote endpoint ${settings.endpoint}: the server must bind the network interface (OLLAMA_HOST=0.0.0.0) ` +
-          'and allow the extension origin (OLLAMA_ORIGINS).',
+        `Remote endpoint ${settings.endpoint}: the server must listen on the network interface ` +
+          '(for Ollama, OLLAMA_HOST=0.0.0.0) and allow the extension origin.',
       )
     }
-    return { kind: 'ollama-down', guidance }
+    return { kind: 'provider-down', guidance }
   }
   if (settings.model === null) return { kind: 'no-model' }
-  if (!ping.modelInstalled) return { kind: 'model-missing', pullCommand: `ollama pull ${settings.model}` }
+  if (!ping.modelInstalled) return { kind: 'model-missing', model: settings.model }
 
   const s = status ?? IDLE
   const countsLine = s.state === 'idle' ? '' : `${s.translated} translated, ${s.skipped} skipped`

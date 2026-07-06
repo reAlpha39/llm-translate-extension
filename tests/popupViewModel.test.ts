@@ -17,21 +17,28 @@ const up: PingResult = { ok: true, models: ['llama3.2'], modelInstalled: true }
 const idle: PageStatus = { state: 'idle', translated: 0, skipped: 0, pending: 0 }
 
 describe('popupViewModel', () => {
-  it('unreachable → ollama-down with serve + install guidance', () => {
+  it('unreachable → provider-down with LM Studio + ollama serve guidance', () => {
     const view = popupViewModel({ ok: false, status: null }, settings(), null)
-    expect(view.kind).toBe('ollama-down')
+    expect(view.kind).toBe('provider-down')
     const guidance = (view as { guidance: string[] }).guidance.join('\n')
+    expect(guidance).toContain('LM Studio')
     expect(guidance).toContain('ollama serve')
-    expect(guidance).toContain('https://ollama.com/download')
-    expect(guidance).not.toContain('OLLAMA_ORIGINS')
+    expect(guidance).not.toContain('API key')
   })
 
-  it('403 → adds OLLAMA_ORIGINS guidance', () => {
+  it('403 → adds auth/permission guidance mentioning the API key', () => {
     const view = popupViewModel({ ok: false, status: 403 }, settings(), null)
-    expect((view as { guidance: string[] }).guidance.join('\n')).toContain('OLLAMA_ORIGINS')
+    const guidance = (view as { guidance: string[] }).guidance.join('\n')
+    expect(guidance).toContain('API key')
+    expect(guidance).toContain('403')
   })
 
-  it('non-localhost endpoint down → adds OLLAMA_HOST binding note', () => {
+  it('401 → adds auth/permission guidance mentioning the API key', () => {
+    const view = popupViewModel({ ok: false, status: 401 }, settings(), null)
+    expect((view as { guidance: string[] }).guidance.join('\n')).toContain('API key')
+  })
+
+  it('non-localhost endpoint down → adds remote-binding note', () => {
     const view = popupViewModel(
       { ok: false, status: null },
       settings({ endpoint: 'http://192.168.1.2:11434' }),
@@ -45,9 +52,9 @@ describe('popupViewModel', () => {
       .toEqual({ kind: 'no-model' })
   })
 
-  it('model configured but not installed → pull command', () => {
+  it('model configured but not installed → model-missing with model name', () => {
     const view = popupViewModel({ ok: true, models: ['other'], modelInstalled: false }, settings(), idle)
-    expect(view).toEqual({ kind: 'model-missing', pullCommand: 'ollama pull llama3.2' })
+    expect(view).toEqual({ kind: 'model-missing', model: 'llama3.2' })
   })
 
   it('ready: formats counts line and revert availability', () => {

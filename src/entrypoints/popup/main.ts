@@ -39,7 +39,7 @@ async function render(): Promise<void> {
       el(id).classList.add('hidden')
     }
 
-    if (view.kind === 'ollama-down') {
+    if (view.kind === 'provider-down') {
       el('section-down').classList.remove('hidden')
       el('guidance').replaceChildren(
         ...view.guidance.map((line) => {
@@ -56,7 +56,7 @@ async function render(): Promise<void> {
     }
     if (view.kind === 'model-missing') {
       el('section-model-missing').classList.remove('hidden')
-      el('pull-command').textContent = view.pullCommand
+      el('missing-model').textContent = view.model
       return
     }
 
