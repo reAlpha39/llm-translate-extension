@@ -36,6 +36,7 @@ export async function seedSettings(serviceWorker: Worker): Promise<void> {
     await chrome.storage.local.set({
       settings: {
         endpoint: 'http://localhost:11434',
+        apiKey: '',
         model: 'fake-model:latest',
         targetLang: 'es',
         maxSegments: 10,

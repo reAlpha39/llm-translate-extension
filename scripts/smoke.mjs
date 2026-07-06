@@ -13,14 +13,18 @@ const system =
   'The input is a JSON array of strings. Reply with ONLY a JSON array of the translated strings, same length, same order. ' +
   'Keep every ⟦n⟧ and ⟦/n⟧ token exactly as written. Do not explain.'
 
-const res = await fetch(`${endpoint}/api/chat`, {
+const apiKey = process.env.OPENAI_API_KEY ?? ''
+const res = await fetch(`${endpoint}/v1/chat/completions`, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
+  headers: {
+    'Content-Type': 'application/json',
+    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+  },
   body: JSON.stringify({
     model,
+    temperature: 0,
     stream: false,
-    format: 'json',
-    options: { temperature: 0 },
+    response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: system },
       { role: 'user', content: JSON.stringify(texts) },
@@ -33,4 +37,4 @@ if (!res.ok) {
 }
 const data = await res.json()
 console.log('input: ', texts)
-console.log('output:', data.message.content)
+console.log('output:', data.choices[0].message.content)

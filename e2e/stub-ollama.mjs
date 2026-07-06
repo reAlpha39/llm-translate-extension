@@ -25,19 +25,21 @@ export function startStubOllama(port = 11434) {
       req.socket.destroy() // looks like connection refused / reset
       return
     }
-    if (req.url === '/api/tags') {
+    if (req.url === '/v1/models') {
       res.setHeader('content-type', 'application/json')
-      res.end(JSON.stringify({ models: [{ name: 'fake-model:latest' }] }))
+      res.end(JSON.stringify({ data: [{ id: 'fake-model:latest' }] }))
       return
     }
-    if (req.url === '/api/chat' && req.method === 'POST') {
+    if (req.url === '/v1/chat/completions' && req.method === 'POST') {
       let body = ''
       req.on('data', (c) => (body += c))
       req.on('end', () => {
         const { messages } = JSON.parse(body)
         const texts = JSON.parse(messages[1].content)
         res.setHeader('content-type', 'application/json')
-        res.end(JSON.stringify({ message: { role: 'assistant', content: JSON.stringify(texts.map(translate)) } }))
+        res.end(
+          JSON.stringify({ choices: [{ message: { role: 'assistant', content: JSON.stringify(texts.map(translate)) } }] }),
+        )
       })
       return
     }
