@@ -3,6 +3,7 @@ import { saveSettings } from '@/lib/settings'
 
 export interface OptionsForm {
   endpoint: string
+  apiKey: string
   model: string | null
   targetLang: string
   maxSegments: number
@@ -29,6 +30,7 @@ export async function saveOptions(
   }
   await saveSettings({
     endpoint,
+    apiKey: form.apiKey.trim(),
     model: form.model,
     targetLang: form.targetLang.trim() || 'en',
     maxSegments: form.maxSegments,

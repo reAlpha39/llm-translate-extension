@@ -19,8 +19,8 @@ async function refreshModels(selected: string | null): Promise<void> {
     }),
   )
   el('model-hint').textContent = models.length
-    ? 'Models come from /api/tags on the configured endpoint.'
-    : 'No models found — is Ollama running? Try: ollama pull llama3.2'
+    ? 'Models come from /v1/models on the configured endpoint.'
+    : 'No models found — is LM Studio or Ollama running on this endpoint?'
   if (selected && models.includes(selected)) select.value = selected
 }
 
@@ -29,6 +29,7 @@ async function load(): Promise<void> {
   try {
     const settings = await getSettings()
     el<HTMLInputElement>('endpoint').value = settings.endpoint
+    el<HTMLInputElement>('apiKey').value = settings.apiKey
     el<HTMLInputElement>('targetLang').value = settings.targetLang
     el<HTMLInputElement>('maxSegments').value = String(settings.maxSegments)
     el<HTMLInputElement>('maxChars').value = String(settings.maxChars)
@@ -47,6 +48,7 @@ el<HTMLFormElement>('form').addEventListener('submit', async (event) => {
     const result = await saveOptions(
       {
         endpoint: el<HTMLInputElement>('endpoint').value,
+        apiKey: el<HTMLInputElement>('apiKey').value,
         model: el<HTMLSelectElement>('model').value || null,
         targetLang: el<HTMLInputElement>('targetLang').value,
         maxSegments: Number(el<HTMLInputElement>('maxSegments').value) || 10,

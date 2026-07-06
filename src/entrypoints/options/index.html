@@ -18,9 +18,13 @@
   <body>
     <h1>LLM Translate</h1>
     <form id="form">
-      <label>Ollama endpoint
-        <input id="endpoint" type="url" placeholder="http://localhost:11434" />
-        <span class="hint">Non-localhost endpoints (e.g. http://192.168.1.2:11434) trigger a one-time permission prompt.</span>
+      <label>LLM server endpoint
+        <input id="endpoint" type="text" placeholder="http://localhost:11434 or http://100.64.118.182:1234" />
+        <span class="hint">LM Studio, Ollama, or any OpenAI-compatible server. Non-localhost endpoints trigger a one-time permission prompt.</span>
+      </label>
+      <label>API key (optional)
+        <input id="apiKey" type="password" placeholder="leave blank for LM Studio / Ollama" autocomplete="off" />
+        <span class="hint">Only needed for hosted providers (OpenRouter, Groq, OpenAI). Sent as a Bearer token.</span>
       </label>
       <label>Model
         <select id="model"></select>

@@ -7,6 +7,7 @@ beforeEach(() => fakeBrowser.reset())
 
 const form = {
   endpoint: 'http://localhost:11434',
+  apiKey: '',
   model: 'llama3.2',
   targetLang: 'es',
   maxSegments: 8,
