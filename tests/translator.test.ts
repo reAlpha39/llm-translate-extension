@@ -8,6 +8,7 @@ beforeEach(() => fakeBrowser.reset())
 
 const settings: Settings = {
   endpoint: 'http://localhost:11434',
+  apiKey: '',
   model: 'llama3.2',
   targetLang: 'es',
   maxSegments: 10,

@@ -43,3 +43,14 @@ describe('settings', () => {
     }
   })
 })
+
+describe('settings apiKey', () => {
+  it('defaults apiKey to an empty string', async () => {
+    expect((await getSettings()).apiKey).toBe('')
+  })
+
+  it('round-trips apiKey through save', async () => {
+    await saveSettings({ apiKey: 'sk-test' })
+    expect((await getSettings()).apiKey).toBe('sk-test')
+  })
+})

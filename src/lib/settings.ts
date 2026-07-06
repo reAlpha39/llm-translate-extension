@@ -5,6 +5,7 @@ const STORAGE_KEY = 'settings'
 
 export interface Settings {
   endpoint: string
+  apiKey: string
   model: string | null
   targetLang: string
   maxSegments: number
@@ -23,6 +24,7 @@ function defaultTargetLang(): string {
 function defaults(): Settings {
   return {
     endpoint: DEFAULT_ENDPOINT,
+    apiKey: '',
     model: null,
     targetLang: defaultTargetLang(),
     maxSegments: 10,
