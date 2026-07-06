@@ -39,7 +39,7 @@ beforeEach(() => {
     if (msg.type === 'translateSegments') {
       return Promise.resolve({
         results: msg.segments.map((s) => ({ id: s.id, translated: uppercaseOutsideTokens(s.text) })),
-        ollamaDown: false,
+        providerDown: false,
       })
     }
   })
@@ -69,14 +69,14 @@ describe('TranslationSession', () => {
     expect(session.status().translated).toBe(2)
   })
 
-  it('pauses when the worker reports ollamaDown', async () => {
+  it('pauses when the worker reports providerDown', async () => {
     fakeBrowser.reset()
     fakeBrowser.runtime.onMessage.addListener((raw: unknown) => {
       const msg = raw as WorkerRequest
       if (msg.type === 'translateSegments') {
         return Promise.resolve({
           results: msg.segments.map((s) => ({ id: s.id, translated: null })),
-          ollamaDown: true,
+          providerDown: true,
         })
       }
     })
@@ -95,7 +95,7 @@ describe('TranslationSession', () => {
         if (down) {
           return Promise.resolve({
             results: msg.segments.map((s) => ({ id: s.id, translated: null })),
-            ollamaDown: true,
+            providerDown: true,
           })
         }
         return Promise.resolve({
@@ -103,7 +103,7 @@ describe('TranslationSession', () => {
             id: s.id,
             translated: s.text.replace(/[^⟦⟧/\d]+/g, (m) => m.toUpperCase()),
           })),
-          ollamaDown: false,
+          providerDown: false,
         })
       }
     })
@@ -167,7 +167,7 @@ describe('TranslationSession', () => {
       if (call === 1) return staleResponse // first batch hangs in-flight
       return Promise.resolve({
         results: msg.segments.map((s) => ({ id: s.id, translated: uppercaseOutsideTokens(s.text) })),
-        ollamaDown: false,
+        providerDown: false,
       })
     })
 
@@ -182,7 +182,7 @@ describe('TranslationSession', () => {
 
     // The stale response carries an OLD id with STALE text. It must not land on the
     // new record (which would leave the wrong text and block the correct one).
-    releaseStale({ results: [{ id: 1, translated: 'STALE OLD' }], ollamaDown: false })
+    releaseStale({ results: [{ id: 1, translated: 'STALE OLD' }], providerDown: false })
     await first
     await flushMacrotasks()
 

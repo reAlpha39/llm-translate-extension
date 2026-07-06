@@ -91,7 +91,7 @@ describe('initSelectionPopup', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(document.getElementById('llmt-selection')).toBeNull()
 
-    resolveResponse({ results: [{ id: 1, translated: 'hola' }], ollamaDown: false })
+    resolveResponse({ results: [{ id: 1, translated: 'hola' }], providerDown: false })
     await Promise.resolve()
     await Promise.resolve()
     await Promise.resolve()
@@ -103,7 +103,7 @@ describe('initSelectionPopup', () => {
     fakeBrowser.runtime.onMessage.addListener(() =>
       Promise.resolve({
         results: [{ id: 1, translated: 'hola mundo' }],
-        ollamaDown: false,
+        providerDown: false,
       } as WorkerResponses['translateSegments']),
     )
     selectParagraph('hello world')
@@ -114,11 +114,11 @@ describe('initSelectionPopup', () => {
     })
   })
 
-  it('shows Ollama offline message when ollamaDown is true', async () => {
+  it('shows Ollama offline message when providerDown is true', async () => {
     fakeBrowser.runtime.onMessage.addListener(() =>
       Promise.resolve({
         results: [],
-        ollamaDown: true,
+        providerDown: true,
       } as WorkerResponses['translateSegments']),
     )
     selectParagraph('hello world')

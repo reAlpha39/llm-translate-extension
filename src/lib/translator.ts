@@ -37,15 +37,15 @@ const withSlot = makeSemaphore(MAX_IN_FLIGHT)
 export async function translateSegments(
   segments: SegmentPayload[],
   deps: TranslatorDeps,
-): Promise<{ results: SegmentResult[]; ollamaDown: boolean }> {
+): Promise<{ results: SegmentResult[]; providerDown: boolean }> {
   const { settings, cache } = deps
   const model = settings.model
   if (!model) {
-    return { results: segments.map((s) => ({ id: s.id, translated: null })), ollamaDown: false }
+    return { results: segments.map((s) => ({ id: s.id, translated: null })), providerDown: false }
   }
 
   const results = new Map<number, string | null>()
-  let ollamaDown = false
+  let providerDown = false
 
   // 1. Cache pass
   const misses: SegmentPayload[] = []
@@ -56,7 +56,7 @@ export async function translateSegments(
   }
 
   const attempt = async (batch: SegmentPayload[], corrective: boolean): Promise<void> => {
-    if (ollamaDown) {
+    if (providerDown) {
       for (const seg of batch) results.set(seg.id, null)
       return
     }
@@ -71,7 +71,7 @@ export async function translateSegments(
       // returning 403). Per spec these surface as the paused "Ollama not detected"
       // state with Retry — never a silent skip. Other http errors stay non-fatal.
       const kind = response.error.kind
-      if (kind === 'unreachable' || kind === 'timeout' || kind === 'forbidden') ollamaDown = true
+      if (kind === 'unreachable' || kind === 'timeout' || kind === 'forbidden') providerDown = true
       for (const seg of batch) results.set(seg.id, null)
       return
     }
@@ -125,6 +125,6 @@ export async function translateSegments(
 
   return {
     results: segments.map((s) => ({ id: s.id, translated: results.get(s.id) ?? null })),
-    ollamaDown,
+    providerDown,
   }
 }

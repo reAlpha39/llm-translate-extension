@@ -11,7 +11,7 @@ export interface SegmentResult {
 /** Content/popup/options → background worker */
 export type WorkerRequest =
   | { type: 'translateSegments'; segments: SegmentPayload[] }
-  | { type: 'pingOllama' }
+  | { type: 'pingProvider' }
   | { type: 'listModels' }
   | { type: 'getAutoTranslate'; origin: string }
   | { type: 'setAutoTranslate'; origin: string; enabled: boolean }
@@ -21,8 +21,8 @@ export type PingResult =
   | { ok: false; status: number | null } // status 403 → OLLAMA_ORIGINS guidance; null → unreachable/no permission
 
 export interface WorkerResponses {
-  translateSegments: { results: SegmentResult[]; ollamaDown: boolean }
-  pingOllama: PingResult
+  translateSegments: { results: SegmentResult[]; providerDown: boolean }
+  pingProvider: PingResult
   listModels: { models: string[] }
   getAutoTranslate: { enabled: boolean }
   setAutoTranslate: { ok: true }

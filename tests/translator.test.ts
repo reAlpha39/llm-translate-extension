@@ -32,11 +32,11 @@ const deps = (chat: TranslatorDeps['chat']): TranslatorDeps => ({
 describe('translateSegments', () => {
   it('translates a batch and preserves ids', async () => {
     const chat = chatFromFn((texts) => JSON.stringify(texts.map((t) => `ES:${t}`)))
-    const { results, ollamaDown } = await translateSegments(
+    const { results, providerDown } = await translateSegments(
       [{ id: 7, text: 'hello' }, { id: 9, text: 'bye' }],
       deps(chat),
     )
-    expect(ollamaDown).toBe(false)
+    expect(providerDown).toBe(false)
     expect(results).toEqual([
       { id: 7, translated: 'ES:hello' },
       { id: 9, translated: 'ES:bye' },
@@ -99,24 +99,24 @@ describe('translateSegments', () => {
     expect(second.results[0].translated).toBe('⟦1⟧bien⟦/1⟧') // re-asked, not served from cache
   })
 
-  it('reports ollamaDown and nulls remaining segments on unreachable', async () => {
+  it('reports providerDown and nulls remaining segments on unreachable', async () => {
     const chat = vi.fn(async () => ({ ok: false as const, error: { kind: 'unreachable' as const } }))
-    const { results, ollamaDown } = await translateSegments([{ id: 1, text: 'a' }], deps(chat))
-    expect(ollamaDown).toBe(true)
+    const { results, providerDown } = await translateSegments([{ id: 1, text: 'a' }], deps(chat))
+    expect(providerDown).toBe(true)
     expect(results).toEqual([{ id: 1, translated: null }])
   })
 
-  it('treats forbidden (revoked permission / OLLAMA_ORIGINS) as ollamaDown, not a silent skip', async () => {
+  it('treats forbidden (revoked permission / OLLAMA_ORIGINS) as providerDown, not a silent skip', async () => {
     const chat = vi.fn(async () => ({ ok: false as const, error: { kind: 'forbidden' as const, status: 403 } }))
-    const { results, ollamaDown } = await translateSegments([{ id: 1, text: 'a' }], deps(chat))
-    expect(ollamaDown).toBe(true)
+    const { results, providerDown } = await translateSegments([{ id: 1, text: 'a' }], deps(chat))
+    expect(providerDown).toBe(true)
     expect(results).toEqual([{ id: 1, translated: null }])
   })
 
-  it('leaves other http errors as a non-fatal skip (ollamaDown stays false)', async () => {
+  it('leaves other http errors as a non-fatal skip (providerDown stays false)', async () => {
     const chat = vi.fn(async () => ({ ok: false as const, error: { kind: 'http' as const, status: 500 } }))
-    const { results, ollamaDown } = await translateSegments([{ id: 1, text: 'a' }], deps(chat))
-    expect(ollamaDown).toBe(false)
+    const { results, providerDown } = await translateSegments([{ id: 1, text: 'a' }], deps(chat))
+    expect(providerDown).toBe(false)
     expect(results).toEqual([{ id: 1, translated: null }])
   })
 

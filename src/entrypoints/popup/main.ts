@@ -29,7 +29,7 @@ async function render(): Promise<void> {
     const tabId = await targetTabId()
     const [settings, ping, status] = await Promise.all([
       getSettings(),
-      browser.runtime.sendMessage({ type: 'pingOllama' }) as Promise<PingResult>,
+      browser.runtime.sendMessage({ type: 'pingProvider' }) as Promise<PingResult>,
       pageStatus(tabId),
     ])
     const view = popupViewModel(ping, settings, status)

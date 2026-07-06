@@ -69,7 +69,7 @@ export function initSelectionPopup(): void {
           segments: [{ id: 1, text }],
         })
         translated = response.results[0]?.translated ?? null
-        offline = response.ollamaDown
+        offline = response.providerDown
       } catch (err) {
         console.debug('[llmt] selection translate failed', err)
       }

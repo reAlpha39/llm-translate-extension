@@ -27,7 +27,7 @@ export default defineBackground(() => {
       case 'translateSegments':
         return (async () =>
           translateSegments(message.segments, { settings: await getSettings(), cache, chat: chatBatch }))()
-      case 'pingOllama':
+      case 'pingProvider':
         return ping()
       case 'listModels':
         return (async () => {

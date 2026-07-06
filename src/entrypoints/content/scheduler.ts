@@ -109,7 +109,7 @@ export class TranslationSession {
 
       // When Ollama went down, null results are retryable — do NOT mark them
       // skipped; keep them queued so Retry can re-translate them.
-      const retryable = response.ollamaDown
+      const retryable = response.providerDown
         ? new Set(response.results.filter((r) => r.translated === null).map((r) => r.id))
         : new Set<number>()
 
@@ -120,7 +120,7 @@ export class TranslationSession {
         this.registry.apply(result.id, result.translated)
       }
 
-      if (response.ollamaDown) {
+      if (response.providerDown) {
         for (const item of batch) {
           if (retryable.has(item.id)) this.queue.set(item.id, item)
         }
