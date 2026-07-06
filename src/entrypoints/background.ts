@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser'
 import { isAutoOrigin, setAutoOrigin } from '@/lib/autoRegistry'
 import { TranslationCache } from '@/lib/cache'
 import type { PingResult, WorkerRequest } from '@/lib/messages'
-import { chatBatch, listModels } from '@/lib/ollama'
+import { chatBatch, listModels } from '@/lib/provider'
 import { getSettings } from '@/lib/settings'
 import { translateSegments } from '@/lib/translator'
 

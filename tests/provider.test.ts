@@ -1,0 +1,132 @@
+// @vitest-environment node
+import http from 'node:http'
+import { afterEach, describe, expect, it } from 'vitest'
+import { chatBatch, listModels } from '../src/lib/provider'
+import { buildMessages } from '../src/lib/prompt'
+
+let server: http.Server | undefined
+
+function serve(handler: http.RequestListener): Promise<string> {
+  server = http.createServer(handler)
+  return new Promise((resolve) => {
+    server!.listen(0, '127.0.0.1', () => {
+      const { port } = server!.address() as { port: number }
+      resolve(`http://127.0.0.1:${port}`)
+    })
+  })
+}
+
+afterEach(() => server?.close())
+
+const messages = buildMessages(['hello'], 'es')
+
+describe('chatBatch', () => {
+  it('happy path: posts OpenAI body to /v1/chat/completions, returns choices content', async () => {
+    let body = ''
+    let url = ''
+    let auth: string | undefined
+    const endpoint = await serve((req, res) => {
+      url = req.url ?? ''
+      auth = req.headers.authorization
+      req.on('data', (c) => (body += c))
+      req.on('end', () => {
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '["hola"]' } }] }))
+      })
+    })
+    const result = await chatBatch(endpoint, 'llama3.2', messages)
+    expect(result).toEqual({ ok: true, content: '["hola"]' })
+    expect(url).toBe('/v1/chat/completions')
+    expect(auth).toBeUndefined() // no key → no Authorization header
+    const sent = JSON.parse(body)
+    expect(sent.model).toBe('llama3.2')
+    expect(sent.stream).toBe(false)
+    expect(sent.temperature).toBe(0)
+    expect(sent.response_format).toEqual({ type: 'json_object' })
+    expect(sent.messages).toHaveLength(2)
+  })
+
+  it('sends Authorization: Bearer when an apiKey is given', async () => {
+    let auth: string | undefined
+    const endpoint = await serve((req, res) => {
+      auth = req.headers.authorization
+      res.end(JSON.stringify({ choices: [{ message: { content: '["x"]' } }] }))
+    })
+    await chatBatch(endpoint, 'm', messages, 'sk-secret')
+    expect(auth).toBe('Bearer sk-secret')
+  })
+
+  it('maps 401 to forbidden (bad/missing key)', async () => {
+    const endpoint = await serve((_req, res) => {
+      res.statusCode = 401
+      res.end('unauthorized')
+    })
+    expect(await chatBatch(endpoint, 'm', messages)).toEqual({ ok: false, error: { kind: 'forbidden', status: 401 } })
+  })
+
+  it('maps 403 to forbidden', async () => {
+    const endpoint = await serve((_req, res) => {
+      res.statusCode = 403
+      res.end('forbidden')
+    })
+    expect(await chatBatch(endpoint, 'm', messages)).toEqual({ ok: false, error: { kind: 'forbidden', status: 403 } })
+  })
+
+  it('maps other HTTP errors with status (model missing → 404)', async () => {
+    const endpoint = await serve((_req, res) => {
+      res.statusCode = 404
+      res.end('model not found')
+    })
+    expect(await chatBatch(endpoint, 'missing', messages)).toEqual({ ok: false, error: { kind: 'http', status: 404 } })
+  })
+
+  it('maps connection refused to unreachable', async () => {
+    expect(await chatBatch('http://127.0.0.1:1', 'm', messages)).toEqual({ ok: false, error: { kind: 'unreachable' } })
+  })
+
+  it('times out and reports timeout', async () => {
+    const endpoint = await serve(() => {
+      /* never respond */
+    })
+    expect(await chatBatch(endpoint, 'm', messages, undefined, 200)).toEqual({ ok: false, error: { kind: 'timeout' } })
+  })
+
+  it('garbage response body → http 200 (parser upstream rejects it)', async () => {
+    const endpoint = await serve((_req, res) => res.end('<<<not json>>>'))
+    expect(await chatBatch(endpoint, 'm', messages)).toEqual({ ok: false, error: { kind: 'http', status: 200 } })
+  })
+
+  it('non-string choices content → http 200', async () => {
+    const endpoint = await serve((_req, res) => res.end(JSON.stringify({ choices: [{ message: { content: 42 } }] })))
+    expect(await chatBatch(endpoint, 'm', messages)).toEqual({ ok: false, error: { kind: 'http', status: 200 } })
+  })
+})
+
+describe('listModels', () => {
+  it('returns model ids from /v1/models', async () => {
+    const endpoint = await serve((req, res) => {
+      expect(req.url).toBe('/v1/models')
+      res.end(JSON.stringify({ data: [{ id: 'llama3.2:latest' }, { id: 'qwen3:8b' }] }))
+    })
+    expect(await listModels(endpoint)).toEqual({ ok: true, models: ['llama3.2:latest', 'qwen3:8b'] })
+  })
+
+  it('sends Authorization: Bearer when an apiKey is given', async () => {
+    let auth: string | undefined
+    const endpoint = await serve((req, res) => {
+      auth = req.headers.authorization
+      res.end(JSON.stringify({ data: [] }))
+    })
+    await listModels(endpoint, 'sk-secret')
+    expect(auth).toBe('Bearer sk-secret')
+  })
+
+  it('non-array data → http 200', async () => {
+    const endpoint = await serve((_req, res) => res.end(JSON.stringify({ data: 'nope' })))
+    expect(await listModels(endpoint)).toEqual({ ok: false, error: { kind: 'http', status: 200 } })
+  })
+
+  it('maps failures like chatBatch', async () => {
+    expect(await listModels('http://127.0.0.1:1')).toEqual({ ok: false, error: { kind: 'unreachable' } })
+  })
+})

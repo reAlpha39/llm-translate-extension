@@ -1,7 +1,7 @@
 import { TranslationCache, cacheKey } from './cache'
 import { makeBatches } from './batcher'
 import type { SegmentPayload, SegmentResult } from './messages'
-import { chatBatch } from './ollama'
+import { chatBatch } from './provider'
 import { buildMessages, parseResponse } from './prompt'
 import type { Settings } from './settings'
 import { validateTokens } from './placeholder'

@@ -1,13 +1,17 @@
 import type { ChatMessage } from './prompt'
 
-export interface OllamaError {
+export interface ProviderError {
   kind: 'unreachable' | 'forbidden' | 'timeout' | 'http'
   status?: number
 }
 
-type Result<T> = { ok: true } & T | { ok: false; error: OllamaError }
+type Result<T> = { ok: true } & T | { ok: false; error: ProviderError }
 
 export const DEFAULT_TIMEOUT_MS = 30_000
+
+function authHeaders(apiKey?: string): Record<string, string> {
+  return apiKey ? { Authorization: `Bearer ${apiKey}` } : {}
+}
 
 async function request(url: string, init: RequestInit, timeoutMs: number): Promise<Result<{ body: unknown }>> {
   let res: Response
@@ -17,7 +21,9 @@ async function request(url: string, init: RequestInit, timeoutMs: number): Promi
     const kind = err instanceof DOMException && err.name === 'TimeoutError' ? 'timeout' : 'unreachable'
     return { ok: false, error: { kind } }
   }
-  if (res.status === 403) return { ok: false, error: { kind: 'forbidden', status: 403 } }
+  // 401 (bad/missing key) and 403 (origin/permission) both mean "provider rejected us" →
+  // the paused, retryable state, never a silent skip.
+  if (res.status === 401 || res.status === 403) return { ok: false, error: { kind: 'forbidden', status: res.status } }
   if (!res.ok) return { ok: false, error: { kind: 'http', status: res.status } }
   try {
     return { ok: true, body: await res.json() }
@@ -30,30 +36,38 @@ export async function chatBatch(
   endpoint: string,
   model: string,
   messages: ChatMessage[],
+  apiKey?: string,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<Result<{ content: string }>> {
   const result = await request(
-    `${endpoint}/api/chat`,
+    `${endpoint}/v1/chat/completions`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, stream: false, format: 'json', options: { temperature: 0 }, messages }),
+      headers: { 'Content-Type': 'application/json', ...authHeaders(apiKey) },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0,
+        stream: false,
+        response_format: { type: 'json_object' },
+      }),
     },
     timeoutMs,
   )
   if (!result.ok) return result
-  const content = (result.body as { message?: { content?: unknown } })?.message?.content
+  const content = (result.body as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]?.message?.content
   if (typeof content !== 'string') return { ok: false, error: { kind: 'http', status: 200 } }
   return { ok: true, content }
 }
 
 export async function listModels(
   endpoint: string,
+  apiKey?: string,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<Result<{ models: string[] }>> {
-  const result = await request(`${endpoint}/api/tags`, { method: 'GET' }, timeoutMs)
+  const result = await request(`${endpoint}/v1/models`, { method: 'GET', headers: authHeaders(apiKey) }, timeoutMs)
   if (!result.ok) return result
-  const models = (result.body as { models?: { name?: unknown }[] })?.models
-  if (!Array.isArray(models)) return { ok: false, error: { kind: 'http', status: 200 } }
-  return { ok: true, models: models.map((m) => String(m.name)) }
+  const data = (result.body as { data?: { id?: unknown }[] })?.data
+  if (!Array.isArray(data)) return { ok: false, error: { kind: 'http', status: 200 } }
+  return { ok: true, models: data.map((m) => String(m.id)) }
 }

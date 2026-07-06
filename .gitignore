@@ -1,7 +1,11 @@
 node_modules/
 .output/
+output/
 .wxt/
+.claude/
+.superpowers/
 coverage/
 stats.html
 test-results/
 playwright-report/
+*.pre-merge-bak
