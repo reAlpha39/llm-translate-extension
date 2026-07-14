@@ -74,3 +74,9 @@ test('popup.html#settings deep-links into the settings view', async ({
   await expect(popup.locator('#view-main')).toBeHidden()
   await expect(popup.locator('#customPrompt')).toHaveValue('')
 })
+
+test('manifest has no options page', async ({ serviceWorker }) => {
+  const manifest = await serviceWorker.evaluate(() => chrome.runtime.getManifest())
+  expect(manifest.options_ui).toBeUndefined()
+  expect(manifest.options_page).toBeUndefined()
+})

@@ -30,7 +30,7 @@ export const test = base.extend<ExtensionFixtures>({
 
 export const expect = test.expect
 
-/** Seed settings so the extension talks to the stub without touching the options UI. */
+/** Seed settings so the extension talks to the stub without touching the settings UI. */
 export async function seedSettings(serviceWorker: Worker): Promise<void> {
   await serviceWorker.evaluate(async () => {
     await chrome.storage.local.set({
