@@ -109,6 +109,7 @@ function showView(view: 'main' | 'settings'): void {
 async function openSettings(): Promise<void> {
   showView('settings')
   await loadSettingsForm() // fresh values every time the view opens
+  el<HTMLInputElement>('endpoint').focus()
 }
 
 el('translate').addEventListener('click', () => void sendToTab('startTranslate'))
@@ -118,6 +119,7 @@ el('open-settings-1').addEventListener('click', () => void openSettings())
 el('open-settings-2').addEventListener('click', () => void openSettings())
 el('back').addEventListener('click', () => {
   showView('main')
+  el('open-settings').focus()
   void render() // model/endpoint may have changed while in settings
 })
 

@@ -55,7 +55,8 @@ export function initSettingsForm(): void {
         {
           endpoint: el<HTMLInputElement>('endpoint').value,
           apiKey: el<HTMLInputElement>('apiKey').value,
-          model: el<HTMLSelectElement>('model').value || null,
+          // Select may still be empty while /v1/models loads — keep the stored model.
+          model: el<HTMLSelectElement>('model').value || (await getSettings()).model,
           targetLang: el<HTMLInputElement>('targetLang').value,
           maxSegments: Number(el<HTMLInputElement>('maxSegments').value) || 10,
           maxChars: Number(el<HTMLInputElement>('maxChars').value) || 1500,

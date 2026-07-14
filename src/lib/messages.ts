@@ -8,7 +8,7 @@ export interface SegmentResult {
   translated: string | null // null → keep original, mark skipped
 }
 
-/** Content/popup/options → background worker */
+/** Content/popup → background worker */
 export type WorkerRequest =
   | { type: 'translateSegments'; segments: SegmentPayload[] }
   | { type: 'pingProvider' }
