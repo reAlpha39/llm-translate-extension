@@ -1,8 +1,13 @@
 export const SKIP_SELECTOR =
   'script,style,code,pre,noscript,svg,textarea,input,[contenteditable]:not([contenteditable="false"]),[translate="no"],.notranslate'
 
+// <br> is intentionally NOT inline: it marks a line break, so it splits a block into
+// one segment per line (see isInlineNode / findBlocks). Encoding <br> as an empty
+// [[n]][[/n]] token pair was fragile — models drop a token wrapping nothing (esp. a
+// trailing one), failing validation and skipping the whole block. Splitting on it
+// yields token-free line segments instead.
 const INLINE_TAGS = new Set([
-  'a', 'abbr', 'b', 'bdi', 'bdo', 'br', 'cite', 'del', 'em', 'i', 'ins', 'kbd',
+  'a', 'abbr', 'b', 'bdi', 'bdo', 'cite', 'del', 'em', 'font', 'i', 'ins', 'kbd',
   'mark', 'q', 's', 'small', 'span', 'strong', 'sub', 'sup', 'time', 'u', 'wbr',
 ])
 
@@ -27,6 +32,36 @@ function isInlineOnly(el: Element): boolean {
   })
 }
 
+function isInlineNode(node: Node): boolean {
+  if (node.nodeType === Node.TEXT_NODE) return true
+  if (node.nodeType !== Node.ELEMENT_NODE) return false
+  const el = node as Element
+  const tag = el.tagName.toLowerCase()
+  if (tag === 'br') return false // a line break: separates loose segments
+  if (el.matches(SKIP_SELECTOR)) return false
+  return INLINE_TAGS.has(tag) && isInlineOnly(el)
+}
+
+// Turn a run of consecutive inline-level siblings into a translatable block.
+// A single inline-only element is used as-is; loose text (or a mix) is wrapped
+// in a synthetic <span data-llmt-wrap> spliced into the DOM so the applier has an
+// element to replaceChildren on. Whitespace/symbol-only runs are left untouched.
+function materializeRun(run: Node[], parent: Element): Element | null {
+  if (run.length === 0) return null
+  const text = run.map((n) => n.textContent ?? '').join('')
+  if (isSkippableText(text)) return null
+  if (run.length === 1 && run[0].nodeType === Node.ELEMENT_NODE) {
+    const only = run[0] as Element
+    if (isInlineOnly(only)) return only // real inline element or an existing wrapper
+  }
+  const doc = parent.ownerDocument
+  const span = doc.createElement('span')
+  span.setAttribute('data-llmt-wrap', '')
+  parent.insertBefore(span, run[0])
+  span.append(...run)
+  return span
+}
+
 export function findBlocks(root: Element): Element[] {
   const blocks: Element[] = []
   const visit = (el: Element): void => {
@@ -35,7 +70,26 @@ export function findBlocks(root: Element): Element[] {
       if (!isSkippableText(el.textContent ?? '')) blocks.push(el)
       return // never descend into an accepted block
     }
-    for (const child of el.children) visit(child)
+    // Mixed content: gather runs of loose inline siblings (split on <br> and on
+    // block-level / skipped children), and recurse into real block children.
+    let run: Node[] = []
+    const flush = (): void => {
+      const block = materializeRun(run, el)
+      if (block) blocks.push(block)
+      run = []
+    }
+    for (const node of Array.from(el.childNodes)) {
+      if (node.nodeType === Node.COMMENT_NODE) continue
+      if (isInlineNode(node)) {
+        run.push(node)
+        continue
+      }
+      flush() // boundary: <br>, a skipped element, or a block child
+      if (node.nodeType === Node.ELEMENT_NODE && !(node as Element).matches(SKIP_SELECTOR)) {
+        visit(node as Element)
+      }
+    }
+    flush()
   }
   visit(root)
   return blocks

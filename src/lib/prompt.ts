@@ -13,14 +13,14 @@ export function languageName(code: string): string {
 
 const CORRECTIVE_NOTE =
   ' Your previous answer was invalid. Reply with exactly one translated string per input string,' +
-  ' in the same order, preserving every ⟦n⟧ and ⟦/n⟧ token exactly as given, with no additions.'
+  ' in the same order, preserving every [[n]] and [[/n]] token exactly as given, with no additions.'
 
 export function buildMessages(texts: string[], targetLang: string, corrective = false): ChatMessage[] {
   const lang = languageName(targetLang)
   const system =
     `You are a translation engine. Auto-detect the source language and translate each input string into ${lang}. ` +
     'The input is a JSON array of strings. Reply with ONLY a JSON array of the translated strings, same length, same order. ' +
-    'Strings may contain placeholder tokens like ⟦1⟧ and ⟦/1⟧ that mark formatting. ' +
+    'Strings may contain placeholder tokens like [[1]] and [[/1]] that mark formatting. ' +
     'Keep every token exactly as written, wrapping the corresponding translated words. Never translate, drop, or invent tokens. ' +
     'Do not explain. Do not add keys or wrap the array in an object.' +
     (corrective ? CORRECTIVE_NOTE : '')

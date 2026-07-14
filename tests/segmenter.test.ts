@@ -75,6 +75,59 @@ describe('findBlocks', () => {
     const blocks = findBlocks(p)
     expect(blocks).toEqual([p])
   })
+
+  it('treats <font> as inline so an all-font cell is one block', () => {
+    const blocks = findBlocks(body('<td><font>Hello</font> <font>World</font></td>'))
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0].textContent).toBe('Hello World')
+  })
+
+  it('captures loose text beside skipped <input> (walkthrough choice rows)', () => {
+    const blocks = findBlocks(
+      body('<td><input type="checkbox">Choice A<br><input type="checkbox">Choice B<br></td>'),
+    )
+    expect(blocks.map((b) => b.textContent)).toEqual(['Choice A', 'Choice B'])
+  })
+
+  it('wraps a loose text run in a synthetic span left in the DOM', () => {
+    const root = body('<div><input type="checkbox">Loose choice<br></div>')
+    const blocks = findBlocks(root)
+    expect(blocks).toHaveLength(1)
+    const seg = blocks[0]
+    expect(seg.tagName).toBe('SPAN')
+    expect(seg.hasAttribute('data-llmt-wrap')).toBe(true)
+    // the span is spliced in place between the input and the <br>
+    expect(seg.parentElement?.tagName).toBe('DIV')
+    expect(seg.textContent).toBe('Loose choice')
+  })
+
+  it('splits a mixed container into one block per <br>-delimited line', () => {
+    const blocks = findBlocks(body('<div>one<img src="x">two<br>three<input></div>'))
+    // <img>/<input> are boundaries, <br> splits: runs are "one", "two", "three"
+    expect(blocks.map((b) => b.textContent)).toEqual(['one', 'two', 'three'])
+  })
+
+  it('is idempotent: re-scanning does not re-wrap already-wrapped runs', () => {
+    const root = body('<td><input type="checkbox">Choice<br></td>')
+    const first = findBlocks(root)
+    const second = findBlocks(root)
+    expect(second).toHaveLength(1)
+    expect(second[0]).toBe(first[0]) // same span, not a nested re-wrap
+    expect(root.querySelectorAll('span[data-llmt-wrap]')).toHaveLength(1)
+  })
+
+  it('splits a block on <br> into one token-free segment per line', () => {
+    // <br> is a line break, not an inline token: encoding it as an empty [[n]][[/n]]
+    // pair was fragile (models drop a token wrapping nothing). Split instead.
+    const blocks = findBlocks(body('<p>line one<br>line two</p>'))
+    expect(blocks.map((b) => b.textContent)).toEqual(['line one', 'line two'])
+  })
+
+  it('keeps an inline block with real inline markup whole (no <br>)', () => {
+    const blocks = findBlocks(body('<p>click <a href="/x">here</a> now</p>'))
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0].tagName).toBe('P')
+  })
 })
 
 describe('isSkippableText', () => {

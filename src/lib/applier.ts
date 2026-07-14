@@ -53,7 +53,12 @@ export class SegmentRegistry {
 
   revertAll(): void {
     for (const record of this.records.values()) {
-      if (record.state === 'done') {
+      if (record.block.hasAttribute('data-llmt-wrap')) {
+        // Synthetic wrapper the segmenter spliced around loose text: remove it,
+        // restoring the original nodes in place. Done in every state because
+        // collect() inserts the wrapper before any translation happens.
+        record.block.replaceWith(...record.originalChildren)
+      } else if (record.state === 'done') {
         record.block.replaceChildren(...record.originalChildren)
         record.block.removeAttribute('data-llmt')
       }

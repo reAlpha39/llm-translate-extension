@@ -13,7 +13,7 @@ beforeEach(() => {
 describe('collect', () => {
   it('collects blocks with encoded text and incrementing ids', () => {
     const records = registry.collect(document.body)
-    expect(records.map((r) => r.text)).toEqual(['Title', 'click ⟦1⟧here⟦/1⟧ now', 'Second'])
+    expect(records.map((r) => r.text)).toEqual(['Title', 'click [[1]]here[[/1]] now', 'Second'])
     expect(records.map((r) => r.id)).toEqual([1, 2, 3])
   })
 
@@ -30,7 +30,7 @@ describe('collect', () => {
 describe('apply', () => {
   it('replaces block content, preserving inline structure and attributes', () => {
     const [, linkRec] = registry.collect(document.body)
-    expect(registry.apply(linkRec.id, '⟦1⟧aquí⟦/1⟧ haz clic')).toBe(true)
+    expect(registry.apply(linkRec.id, '[[1]]aquí[[/1]] haz clic')).toBe(true)
     const p = document.querySelectorAll('p')[0]
     expect(p.innerHTML).toBe('<a href="/x">aquí</a> haz clic')
     expect(p.getAttribute('data-llmt')).toBe('done')
@@ -62,7 +62,7 @@ describe('revertAll', () => {
     const before = document.body.innerHTML
     const records = registry.collect(document.body)
     registry.apply(records[0].id, 'Título')
-    registry.apply(records[1].id, '⟦1⟧aquí⟦/1⟧ haz clic')
+    registry.apply(records[1].id, '[[1]]aquí[[/1]] haz clic')
     registry.revertAll()
     expect(document.body.innerHTML).toBe(before)
     expect(registry.counts()).toEqual({ translated: 0, skipped: 0, pending: 0 })
@@ -94,5 +94,24 @@ describe('counts', () => {
     registry.apply(records[0].id, 'Título')
     registry.apply(records[1].id, null)
     expect(registry.counts()).toEqual({ translated: 1, skipped: 1, pending: 1 })
+  })
+})
+
+describe('loose-text wrappers (mixed content)', () => {
+  it('translates loose text beside <input> then reverts to the exact original DOM', () => {
+    document.body.innerHTML = '<div id="c"><input type="checkbox">Choice A<br></div>'
+    const before = document.body.innerHTML // wrapper is inserted only during collect
+    const reg = new SegmentRegistry()
+    const [rec] = reg.collect(document.body)
+    expect(rec.text).toBe('Choice A')
+    expect(document.querySelector('span[data-llmt-wrap]')).not.toBeNull()
+
+    expect(reg.apply(rec.id, 'Elección A')).toBe(true)
+    const cell = document.querySelector('#c')!
+    expect(cell.textContent).toContain('Elección A')
+    expect(cell.querySelector('input')).not.toBeNull() // checkbox preserved
+
+    reg.revertAll()
+    expect(document.body.innerHTML).toBe(before) // synthetic span fully removed
   })
 })

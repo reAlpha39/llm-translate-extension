@@ -72,16 +72,16 @@ describe('translateSegments', () => {
 
   it('rejects token-mangled output, retries with corrective note, accepts fix', async () => {
     const chat = chatFromFn((texts, corrective) =>
-      JSON.stringify(texts.map((t) => (corrective ? `⟦1⟧ok⟦/1⟧` : t.replaceAll('⟦', '')))),
+      JSON.stringify(texts.map((t) => (corrective ? `[[1]]ok[[/1]]` : t.replaceAll('[[', '')))),
     )
-    const { results } = await translateSegments([{ id: 1, text: '⟦1⟧hi⟦/1⟧' }], deps(chat))
-    expect(results[0].translated).toBe('⟦1⟧ok⟦/1⟧')
+    const { results } = await translateSegments([{ id: 1, text: '[[1]]hi[[/1]]' }], deps(chat))
+    expect(results[0].translated).toBe('[[1]]ok[[/1]]')
     expect(chat).toHaveBeenCalledTimes(2)
   })
 
   it('falls back to null after corrective retry also fails', async () => {
     const chat = chatFromFn((texts) => JSON.stringify(texts.map(() => 'no tokens here')))
-    const { results } = await translateSegments([{ id: 1, text: '⟦1⟧hi⟦/1⟧' }], deps(chat))
+    const { results } = await translateSegments([{ id: 1, text: '[[1]]hi[[/1]]' }], deps(chat))
     expect(results[0].translated).toBeNull()
   })
 
@@ -91,12 +91,12 @@ describe('translateSegments', () => {
       calls++
       return calls <= 2 // first attempt + corrective retry both bad
         ? JSON.stringify(texts.map(() => 'broken'))
-        : JSON.stringify(texts.map(() => '⟦1⟧bien⟦/1⟧'))
+        : JSON.stringify(texts.map(() => '[[1]]bien[[/1]]'))
     })
     const d = deps(chat)
-    await translateSegments([{ id: 1, text: '⟦1⟧hi⟦/1⟧' }], d)
-    const second = await translateSegments([{ id: 2, text: '⟦1⟧hi⟦/1⟧' }], d)
-    expect(second.results[0].translated).toBe('⟦1⟧bien⟦/1⟧') // re-asked, not served from cache
+    await translateSegments([{ id: 1, text: '[[1]]hi[[/1]]' }], d)
+    const second = await translateSegments([{ id: 2, text: '[[1]]hi[[/1]]' }], d)
+    expect(second.results[0].translated).toBe('[[1]]bien[[/1]]') // re-asked, not served from cache
   })
 
   it('reports providerDown and nulls remaining segments on unreachable', async () => {

@@ -44,12 +44,15 @@ export async function chatBatch(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders(apiKey) },
+      // No response_format: {type:'json_object'} is rejected by LM Studio (HTTP 400,
+      // "must be 'json_schema' or 'text'") and no single value is portable across
+      // OpenAI/Ollama/LM Studio/hosted. The array contract is enforced by the prompt,
+      // parseResponse, and the corrective-retry path in translator.ts.
       body: JSON.stringify({
         model,
         messages,
         temperature: 0,
         stream: false,
-        response_format: { type: 'json_object' },
       }),
     },
     timeoutMs,

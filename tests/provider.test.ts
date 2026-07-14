@@ -42,7 +42,11 @@ describe('chatBatch', () => {
     expect(sent.model).toBe('llama3.2')
     expect(sent.stream).toBe(false)
     expect(sent.temperature).toBe(0)
-    expect(sent.response_format).toEqual({ type: 'json_object' })
+    // No response_format: LM Studio rejects {type:'json_object'} with HTTP 400
+    // ("must be 'json_schema' or 'text'"), and no single value is portable across
+    // OpenAI/Ollama/LM Studio/hosted. The prompt + parseResponse + corrective retry
+    // enforce the JSON array instead.
+    expect(sent.response_format).toBeUndefined()
     expect(sent.messages).toHaveLength(2)
   })
 

@@ -14,16 +14,22 @@ describe('encodeBlock', () => {
     expect(slots).toHaveLength(0)
   })
 
-  it('encodes a single inline tag as ⟦1⟧…⟦/1⟧', () => {
+  it('encodes a single inline tag as [[1]]…[[/1]]', () => {
     const { text, slots } = encodeBlock(block('click <a href="/x">here</a> now'))
-    expect(text).toBe('click ⟦1⟧here⟦/1⟧ now')
+    expect(text).toBe('click [[1]]here[[/1]] now')
     expect(slots[0].tagName).toBe('A')
   })
 
   it('numbers nested inline tags depth-first', () => {
     const { text, slots } = encodeBlock(block('<b>bold <i>both</i></b> tail'))
-    expect(text).toBe('⟦1⟧bold ⟦2⟧both⟦/2⟧⟦/1⟧ tail')
+    expect(text).toBe('[[1]]bold [[2]]both[[/2]][[/1]] tail')
     expect(slots.map((s) => s.tagName)).toEqual(['B', 'I'])
+  })
+
+  it('uses ASCII [[n]] delimiters, never the ambiguous ⟦ ⟧ that 7B models corrupt', () => {
+    const { text } = encodeBlock(block('a<br>b'))
+    expect(text).not.toMatch(/[⟦⟧]/)
+    expect(text).toBe('a[[1]][[/1]]b')
   })
 
   it('ignores comment nodes', () => {
@@ -36,27 +42,27 @@ describe('encodeBlock', () => {
 })
 
 describe('validateTokens', () => {
-  const orig = 'click ⟦1⟧here⟦/1⟧ now'
+  const orig = 'click [[1]]here[[/1]] now'
   it('passes when tokens preserved in any order', () => {
-    expect(validateTokens(orig, '⟦1⟧aquí⟦/1⟧ haz clic')).toBe(true)
+    expect(validateTokens(orig, '[[1]]aquí[[/1]] haz clic')).toBe(true)
   })
   it('fails on missing token', () => {
-    expect(validateTokens(orig, 'haz clic aquí ⟦1⟧')).toBe(false)
+    expect(validateTokens(orig, 'haz clic aquí [[1]]')).toBe(false)
   })
   it('fails on duplicated token', () => {
-    expect(validateTokens(orig, '⟦1⟧a⟦/1⟧ b ⟦1⟧c⟦/1⟧')).toBe(false)
+    expect(validateTokens(orig, '[[1]]a[[/1]] b [[1]]c[[/1]]')).toBe(false)
   })
   it('fails on invented token', () => {
-    expect(validateTokens(orig, '⟦1⟧a⟦/1⟧ ⟦2⟧b⟦/2⟧')).toBe(false)
+    expect(validateTokens(orig, '[[1]]a[[/1]] [[2]]b[[/2]]')).toBe(false)
   })
   it('passes for token-free text', () => {
     expect(validateTokens('plain', 'llano')).toBe(true)
   })
   it('rejects crossing token order', () => {
-    expect(validateTokens('⟦1⟧a⟦/1⟧ ⟦2⟧b⟦/2⟧', '⟦1⟧x⟦2⟧y⟦/1⟧z⟦/2⟧')).toBe(false)
+    expect(validateTokens('[[1]]a[[/1]] [[2]]b[[/2]]', '[[1]]x[[2]]y[[/1]]z[[/2]]')).toBe(false)
   })
   it('accepts reordered but well-nested tokens', () => {
-    expect(validateTokens('⟦1⟧a⟦/1⟧ ⟦2⟧b⟦/2⟧', '⟦2⟧b⟦/2⟧ ⟦1⟧a⟦/1⟧')).toBe(true)
+    expect(validateTokens('[[1]]a[[/1]] [[2]]b[[/2]]', '[[2]]b[[/2]] [[1]]a[[/1]]')).toBe(true)
   })
 })
 
@@ -72,21 +78,21 @@ describe('decodeToNodes', () => {
   it('places translated text inside rebuilt tags, reordered', () => {
     const { slots } = encodeBlock(block('click <a href="/x">here</a> now'))
     const out = document.createElement('p')
-    out.append(...decodeToNodes('⟦1⟧aquí⟦/1⟧ haz clic', slots))
+    out.append(...decodeToNodes('[[1]]aquí[[/1]] haz clic', slots))
     expect(out.innerHTML).toBe('<a href="/x">aquí</a> haz clic')
   })
 
   it('rebuilds nested structure', () => {
     const { slots } = encodeBlock(block('<b>bold <i>both</i></b> tail'))
     const out = document.createElement('p')
-    out.append(...decodeToNodes('⟦1⟧negrita ⟦2⟧ambos⟦/2⟧⟦/1⟧ cola', slots))
+    out.append(...decodeToNodes('[[1]]negrita [[2]]ambos[[/2]][[/1]] cola', slots))
     expect(out.innerHTML).toBe('<b>negrita <i>ambos</i></b> cola')
   })
 
   it('treats out-of-range or unmatched tokens as literal text (defense in depth)', () => {
     const out = document.createElement('p')
-    out.append(...decodeToNodes('a ⟦9⟧b⟦/9⟧ ⟦/1⟧c', []))
-    expect(out.textContent).toBe('a ⟦9⟧b⟦/9⟧ ⟦/1⟧c')
+    out.append(...decodeToNodes('a [[9]]b[[/9]] [[/1]]c', []))
+    expect(out.textContent).toBe('a [[9]]b[[/9]] [[/1]]c')
   })
 
   it('never uses innerHTML: markup in translated text stays inert', () => {
@@ -99,20 +105,20 @@ describe('decodeToNodes', () => {
   it('flushes unclosed opens into their element (defense in depth)', () => {
     const { slots } = encodeBlock(block('<b>x</b>'))
     const out = document.createElement('p')
-    out.append(...decodeToNodes('⟦1⟧abc', slots))
+    out.append(...decodeToNodes('[[1]]abc', slots))
     expect(out.innerHTML).toBe('<b>abc</b>')
   })
 
   it('never nests same-tag slots on crossing input (defense in depth)', () => {
     const { slots } = encodeBlock(block('click <a href="/one">one</a> and <a href="/two">two</a>'))
     const out = document.createElement('p')
-    out.append(...decodeToNodes('⟦1⟧uno⟦2⟧ y ⟦/1⟧dos⟦/2⟧', slots))
+    out.append(...decodeToNodes('[[1]]uno[[2]] y [[/1]]dos[[/2]]', slots))
     expect(out.querySelector('a a')).toBeNull()
   })
 })
 
 describe('extractTokens', () => {
   it('extracts tokens in order', () => {
-    expect(extractTokens('⟦1⟧a⟦2⟧b⟦/2⟧⟦/1⟧')).toEqual(['⟦1⟧', '⟦2⟧', '⟦/2⟧', '⟦/1⟧'])
+    expect(extractTokens('[[1]]a[[2]]b[[/2]][[/1]]')).toEqual(['[[1]]', '[[2]]', '[[/2]]', '[[/1]]'])
   })
 })

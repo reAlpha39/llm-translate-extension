@@ -1,10 +1,18 @@
 /**
  * Placeholder codec: inline elements inside a block are serialized as
- * numbered tokens ⟦n⟧…⟦/n⟧ so the LLM sees one coherent sentence and we can
+ * numbered tokens [[n]]…[[/n]] so the LLM sees one coherent sentence and we can
  * rebuild the original inline nodes around the translated text.
+ *
+ * Delimiters are plain ASCII. The earlier ⟦ ⟧ (U+27E6/U+27E7) were visually
+ * near-identical and rare enough that 7B translation models rendered the closing
+ * ⟧ as ⟦ — corrupting tokens so validateTokens failed and every formatted block
+ * was skipped. [[…]] round-trips reliably across models.
  */
 
-const TOKEN_RE = /⟦(\/?)(\d+)⟧/gu
+const TOKEN_RE = /\[\[(\/?)(\d+)\]\]/gu
+
+const openToken = (n: number): string => `[[${n}]]`
+const closeToken = (n: number): string => `[[/${n}]]`
 
 export interface EncodedBlock {
   text: string
@@ -20,7 +28,7 @@ export function encodeBlock(block: Element): EncodedBlock {
     slots.push(el)
     const n = slots.length
     const inner = Array.from(el.childNodes).map(encode).join('')
-    return `⟦${n}⟧${inner}⟦/${n}⟧`
+    return `${openToken(n)}${inner}${closeToken(n)}`
   }
   const text = Array.from(block.childNodes).map(encode).join('')
   return { text, slots }
@@ -59,7 +67,7 @@ export function decodeToNodes(translated: string, slots: Element[]): Node[] {
     const frame = stack.pop()!
     const parent = top()
     parent.children.pop() // frame.el, pushed at open time, is always last
-    parent.children.push(doc.createTextNode(`⟦${frame.n}⟧`), ...frame.children)
+    parent.children.push(doc.createTextNode(openToken(frame.n)), ...frame.children)
   }
 
   let last = 0

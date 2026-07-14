@@ -16,13 +16,13 @@ describe('languageName', () => {
 
 describe('buildMessages', () => {
   it('builds system + user messages with target language and segment array', () => {
-    const [sys, user] = buildMessages(['Hello ⟦1⟧world⟦/1⟧', 'Bye'], 'es')
+    const [sys, user] = buildMessages(['Hello [[1]]world[[/1]]', 'Bye'], 'es')
     expect(sys.role).toBe('system')
     expect(sys.content).toContain('Spanish')
-    expect(sys.content).toContain('⟦')
+    expect(sys.content).toContain('[[')
     expect(sys.content.toLowerCase()).toContain('json')
     expect(user.role).toBe('user')
-    expect(JSON.parse(user.content)).toEqual(['Hello ⟦1⟧world⟦/1⟧', 'Bye'])
+    expect(JSON.parse(user.content)).toEqual(['Hello [[1]]world[[/1]]', 'Bye'])
   })
 
   it('adds a corrective note when retrying', () => {

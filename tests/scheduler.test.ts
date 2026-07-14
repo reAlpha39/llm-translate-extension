@@ -8,7 +8,7 @@ const RealMutationObserver = globalThis.MutationObserver
 
 /** Uppercases text outside placeholder tokens — matches the beforeEach fake worker. */
 const uppercaseOutsideTokens = (text: string): string =>
-  text.replace(/[^⟦⟧/\d]+/g, (m) => m.toUpperCase())
+  text.replace(/[^[\]/\d]+/g, (m) => m.toUpperCase())
 
 /** Yield to the event loop repeatedly so real MutationObserver delivery + any drain settle. */
 const flushMacrotasks = async (rounds = 10): Promise<void> => {
@@ -101,7 +101,7 @@ describe('TranslationSession', () => {
         return Promise.resolve({
           results: msg.segments.map((s) => ({
             id: s.id,
-            translated: s.text.replace(/[^⟦⟧/\d]+/g, (m) => m.toUpperCase()),
+            translated: s.text.replace(/[^[\]/\d]+/g, (m) => m.toUpperCase()),
           })),
           providerDown: false,
         })
