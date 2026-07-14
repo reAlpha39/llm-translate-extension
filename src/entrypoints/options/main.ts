@@ -33,6 +33,7 @@ async function load(): Promise<void> {
     el<HTMLInputElement>('targetLang').value = settings.targetLang
     el<HTMLInputElement>('maxSegments').value = String(settings.maxSegments)
     el<HTMLInputElement>('maxChars').value = String(settings.maxChars)
+    el<HTMLTextAreaElement>('customPrompt').value = settings.customPrompt
     await refreshModels(settings.model)
   } catch (err) {
     console.debug('[llmt] options load failed', err)
@@ -53,6 +54,7 @@ el<HTMLFormElement>('form').addEventListener('submit', async (event) => {
         targetLang: el<HTMLInputElement>('targetLang').value,
         maxSegments: Number(el<HTMLInputElement>('maxSegments').value) || 10,
         maxChars: Number(el<HTMLInputElement>('maxChars').value) || 1500,
+        customPrompt: el<HTMLTextAreaElement>('customPrompt').value,
       },
       (pattern) => browser.permissions.request({ origins: [pattern] }),
     )

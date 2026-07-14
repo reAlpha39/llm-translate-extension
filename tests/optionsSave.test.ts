@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing'
-import { saveOptions } from '../src/entrypoints/options/save'
+import { MAX_CUSTOM_PROMPT_CHARS, saveOptions } from '../src/entrypoints/options/save'
 import { getSettings } from '../src/lib/settings'
 
 beforeEach(() => fakeBrowser.reset())
@@ -12,6 +12,7 @@ const form = {
   targetLang: 'es',
   maxSegments: 8,
   maxChars: 1200,
+  customPrompt: '',
 }
 
 describe('saveOptions', () => {
@@ -46,5 +47,18 @@ describe('saveOptions', () => {
     expect(result.ok).toBe(false)
     expect((result as { error: string }).error).toContain('declined')
     expect((await getSettings()).endpoint).toBe('http://localhost:11434') // unchanged
+  })
+
+  it('trims and persists the custom prompt', async () => {
+    const requestPermission = vi.fn()
+    const result = await saveOptions({ ...form, customPrompt: '  Formal tone.  ' }, requestPermission)
+    expect(result).toEqual({ ok: true })
+    expect((await getSettings()).customPrompt).toBe('Formal tone.')
+  })
+
+  it('caps the custom prompt at MAX_CUSTOM_PROMPT_CHARS', async () => {
+    const requestPermission = vi.fn()
+    await saveOptions({ ...form, customPrompt: 'x'.repeat(MAX_CUSTOM_PROMPT_CHARS + 5) }, requestPermission)
+    expect((await getSettings()).customPrompt).toHaveLength(MAX_CUSTOM_PROMPT_CHARS)
   })
 })

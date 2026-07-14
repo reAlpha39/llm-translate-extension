@@ -1,6 +1,8 @@
 import { needsPermission, normalizeEndpoint, originPattern } from '@/lib/endpoint'
 import { saveSettings } from '@/lib/settings'
 
+export const MAX_CUSTOM_PROMPT_CHARS = 2000
+
 export interface OptionsForm {
   endpoint: string
   apiKey: string
@@ -8,6 +10,7 @@ export interface OptionsForm {
   targetLang: string
   maxSegments: number
   maxChars: number
+  customPrompt: string
 }
 
 export async function saveOptions(
@@ -35,6 +38,7 @@ export async function saveOptions(
     targetLang: form.targetLang.trim() || 'en',
     maxSegments: form.maxSegments,
     maxChars: form.maxChars,
+    customPrompt: form.customPrompt.trim().slice(0, MAX_CUSTOM_PROMPT_CHARS),
   })
   return { ok: true }
 }

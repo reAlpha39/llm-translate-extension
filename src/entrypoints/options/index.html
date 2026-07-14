@@ -7,7 +7,7 @@
       body { max-width: 560px; margin: 32px auto; font: 14px/1.6 system-ui; color: #111827; padding: 0 16px; }
       form { display: grid; gap: 14px; }
       label { display: grid; gap: 4px; font-weight: 600; }
-      input, select { padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
+      input, select, textarea { padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
       button { justify-self: start; padding: 8px 16px; border: 0; border-radius: 6px; background: #3b82f6; color: white; font: inherit; cursor: pointer; }
       .hint { font-weight: 400; color: #6b7280; font-size: 12px; }
       #message { min-height: 1.5em; }
@@ -39,6 +39,10 @@
           <option value="ru"></option><option value="ar"></option><option value="hi"></option>
         </datalist>
         <span class="hint">BCP-47 code. Source language is auto-detected.</span>
+      </label>
+      <label>Custom prompt (optional)
+        <textarea id="customPrompt" rows="3" maxlength="2000"></textarea>
+        <span class="hint">Added to every translation request. Example: Formal tone. Keep programming terms in English.</span>
       </label>
       <label>Batch size (segments)
         <input id="maxSegments" type="number" min="1" max="50" />
