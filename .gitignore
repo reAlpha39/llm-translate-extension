@@ -9,3 +9,6 @@ stats.html
 test-results/
 playwright-report/
 *.pre-merge-bak
+.playwright-mcp/
+char_blocks.json
+char_blocks_v2.json
