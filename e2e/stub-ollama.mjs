@@ -9,9 +9,15 @@ const translate = (text) =>
   '«t»' + text.split(TOKEN_SPLIT).map((part) => (TOKEN_SPLIT.test(part) ? part : part.toUpperCase())).join('')
 
 let mode = 'ok' // 'ok' | 'down'
+const chatRequests = [] // captured /v1/chat/completions message arrays, for spec assertions
 
 export function startStubOllama(port = 11434) {
   const server = http.createServer((req, res) => {
+    if (req.url === '/__requests' && req.method === 'GET') {
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify(chatRequests))
+      return
+    }
     if (req.url === '/__config' && req.method === 'POST') {
       let body = ''
       req.on('data', (c) => (body += c))
@@ -35,7 +41,10 @@ export function startStubOllama(port = 11434) {
       req.on('data', (c) => (body += c))
       req.on('end', () => {
         const { messages } = JSON.parse(body)
-        const texts = JSON.parse(messages[1].content)
+        chatRequests.push(messages)
+        // The user message may carry a custom-prompt prefix before the JSON array.
+        const content = messages[1].content
+        const texts = JSON.parse(content.slice(content.indexOf('[')))
         res.setHeader('content-type', 'application/json')
         res.end(
           JSON.stringify({ choices: [{ message: { role: 'assistant', content: JSON.stringify(texts.map(translate)) } }] }),
