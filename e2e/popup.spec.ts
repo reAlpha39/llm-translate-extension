@@ -17,7 +17,7 @@ test('popup drives translate/revert and shows counts', async ({ context, service
   await expect(page.locator('h1')).toHaveText('«t»WELCOME TO THE FIXTURE')
   // Exact counts: fixture has 3 translatable blocks (h1, #rich, #plain); <pre> is skipped
   // by the segmenter (not counted). A phantom re-collection would push these numbers up.
-  await expect(popup.locator('#counts')).toHaveText(/^3 translated, 0 skipped$/)
+  await expect(popup.locator('#counts')).toHaveText(/^3 \/ 3 translated · 0 skipped$/)
 
   await popup.locator('#revert').click()
   await expect(page.locator('h1')).toHaveText('welcome to the fixture')

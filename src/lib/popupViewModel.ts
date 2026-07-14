@@ -33,6 +33,8 @@ export function popupViewModel(ping: PingResult, settings: Settings, status: Pag
   if (!ping.modelInstalled) return { kind: 'model-missing', model: settings.model }
 
   const s = status ?? IDLE
-  const countsLine = s.state === 'idle' ? '' : `${s.translated} translated, ${s.skipped} skipped`
+  const total = s.translated + s.skipped + s.pending
+  const countsLine =
+    s.state === 'idle' ? '' : `${s.translated} / ${total} translated · ${s.skipped} skipped`
   return { kind: 'ready', state: s.state, countsLine, canRevert: s.state !== 'idle' }
 }

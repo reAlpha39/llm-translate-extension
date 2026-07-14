@@ -63,8 +63,15 @@ describe('popupViewModel', () => {
     expect(popupViewModel(up, settings(), status)).toEqual({
       kind: 'ready',
       state: 'done',
-      countsLine: '142 translated, 3 skipped',
+      countsLine: '142 / 145 translated · 3 skipped',
       canRevert: true,
+    })
+  })
+
+  it('ready: total includes pending segments while translating', () => {
+    const status: PageStatus = { state: 'translating', translated: 42, skipped: 3, pending: 83 }
+    expect(popupViewModel(up, settings(), status)).toMatchObject({
+      countsLine: '42 / 128 translated · 3 skipped',
     })
   })
 
