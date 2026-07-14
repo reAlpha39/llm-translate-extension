@@ -1,3 +1,4 @@
+import './style.css'
 import { browser } from 'wxt/browser'
 import type { PageStatus, PingResult, WorkerResponses } from '@/lib/messages'
 import { popupViewModel } from '@/lib/popupViewModel'

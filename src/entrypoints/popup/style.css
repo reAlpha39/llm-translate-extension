@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  --fg: #2a2d3a;
+  --muted: #5e6378;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --field: rgba(255, 255, 255, 0.8);
+  --hairline: rgba(140, 145, 170, 0.35);
+  --divider: rgba(140, 145, 170, 0.25);
+  --accent: #6e63ff;
+  --accent-from: #5b6cff;
+  --accent-to: #8a5bff;
+  --on-accent: #ffffff;
+  --ok: #2f9e68;
+  --warn: #b7791f;
+  --error: #cc4a45;
+  --error-card: rgba(204, 74, 69, 0.1);
+  --error-card-border: rgba(204, 74, 69, 0.25);
+  --wash: linear-gradient(135deg, #dce4f5, #eadcf0 60%, #d8ecea);
+  --panel-shadow: 0 8px 24px rgba(80, 90, 140, 0.18);
+  --glow: 0 4px 14px rgba(100, 90, 255, 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e8e9f2;
+    --muted: #a6aac2;
+    --glass: rgba(30, 32, 48, 0.6);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --field: rgba(255, 255, 255, 0.08);
+    --hairline: rgba(255, 255, 255, 0.16);
+    --divider: rgba(255, 255, 255, 0.12);
+    --accent: #8c93ff;
+    --accent-from: #7c8aff;
+    --accent-to: #a98bff;
+    --on-accent: #1b1d2e;
+    --ok: #4fbf8b;
+    --warn: #d99a3d;
+    --error: #e0716b;
+    --error-card: rgba(224, 113, 107, 0.12);
+    --error-card-border: rgba(224, 113, 107, 0.3);
+    --wash: linear-gradient(135deg, #23263a, #2e2440 60%, #1f3038);
+    --panel-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    --glow: 0 4px 14px rgba(124, 138, 255, 0.3);
+  }
+}
+
+@theme inline {
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-field: var(--field);
+  --color-hairline: var(--hairline);
+  --color-divider: var(--divider);
+  --color-accent: var(--accent);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-error: var(--error);
+}
