@@ -9,20 +9,20 @@ async function userMessages(): Promise<string[]> {
   return all.map((messages) => messages[1].content)
 }
 
-test('custom prompt set via options prefixes chat requests; clearing removes it and re-requests', async ({
+test('custom prompt set via popup settings prefixes chat requests; clearing removes it and re-requests', async ({
   context,
   extensionId,
   serviceWorker,
 }) => {
   await seedSettings(serviceWorker)
 
-  // Set the prompt through the real options UI (round-trip: load → edit → save).
-  const options = await context.newPage()
-  await options.goto(`chrome-extension://${extensionId}/options.html`)
-  await expect(options.locator('#customPrompt')).toHaveValue('') // default for seeded settings
-  await options.fill('#customPrompt', 'Formal tone.')
-  await options.click('button[type=submit]')
-  await expect(options.locator('#message')).toHaveText('Saved.')
+  // Set the prompt through the real settings UI (round-trip: load → edit → save).
+  const settings = await context.newPage()
+  await settings.goto(`chrome-extension://${extensionId}/popup.html#settings`)
+  await expect(settings.locator('#customPrompt')).toHaveValue('') // default for seeded settings
+  await settings.fill('#customPrompt', 'Formal tone.')
+  await settings.click('button[type=submit]')
+  await expect(settings.locator('#message')).toHaveText('Saved.')
 
   const before = (await userMessages()).length
   const page = await context.newPage()
@@ -39,10 +39,10 @@ test('custom prompt set via options prefixes chat requests; clearing removes it 
   // Clear the prompt, save, translate a fresh copy of the page: requests carry
   // no prefix, and the cache must not serve entries written under the old
   // prompt (a fresh request per batch proves the key differs).
-  await options.bringToFront()
-  await options.fill('#customPrompt', '')
-  await options.click('button[type=submit]')
-  await expect(options.locator('#message')).toHaveText('Saved.')
+  await settings.bringToFront()
+  await settings.fill('#customPrompt', '')
+  await settings.click('button[type=submit]')
+  await expect(settings.locator('#message')).toHaveText('Saved.')
 
   const mid = (await userMessages()).length
   const page2 = await context.newPage()
