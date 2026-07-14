@@ -168,4 +168,49 @@ describe('translateSegments', () => {
     await translateSegments([{ id: 1, text: 'hi' }], { settings: keyed, cache: new TranslationCache(10), chat })
     expect(chat).toHaveBeenCalledWith('http://localhost:11434', 'llama3.2', expect.any(Array), 'sk-abc')
   })
+
+  it('prepends settings.customPrompt to the user message', async () => {
+    const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
+      const raw = messages[1].content
+      const texts = JSON.parse(raw.slice(raw.indexOf('['))) as string[]
+      return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
+    })
+    const custom: Settings = { ...settings, customPrompt: 'Formal tone.' }
+    const { results } = await translateSegments(
+      [{ id: 1, text: 'hi' }],
+      { settings: custom, cache: new TranslationCache(10), chat },
+    )
+    expect(results[0].translated).toBe('ES:hi')
+    expect((chat.mock.calls[0][2] as { content: string }[])[1].content).toBe('Formal tone.\n\n["hi"]')
+  })
+
+  it('does not serve cache entries across different custom prompts', async () => {
+    const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
+      const raw = messages[1].content
+      const texts = JSON.parse(raw.slice(raw.indexOf('['))) as string[]
+      return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
+    })
+    const cache = new TranslationCache(10)
+    await translateSegments([{ id: 1, text: 'hello' }], { settings, cache, chat })
+    await translateSegments(
+      [{ id: 2, text: 'hello' }],
+      { settings: { ...settings, customPrompt: 'Formal tone.' }, cache, chat },
+    )
+    expect(chat).toHaveBeenCalledTimes(2) // same text, different prompt → cache miss
+  })
+
+  it('does not serve cache entries written under a non-empty prompt to other prompts', async () => {
+    const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
+      const raw = messages[1].content
+      const texts = JSON.parse(raw.slice(raw.indexOf('['))) as string[]
+      return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
+    })
+    const cache = new TranslationCache(10)
+    await translateSegments(
+      [{ id: 1, text: 'hello' }],
+      { settings: { ...settings, customPrompt: 'Formal tone.' }, cache, chat },
+    )
+    await translateSegments([{ id: 2, text: 'hello' }], { settings, cache, chat })
+    expect(chat).toHaveBeenCalledTimes(2) // entry written under 'Formal tone.' must not serve ''
+  })
 })
