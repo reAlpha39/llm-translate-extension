@@ -69,7 +69,16 @@ async function render(): Promise<void> {
     arrow.textContent = '→'
     el('lang-pair').replaceChildren('auto ', arrow, ` ${languageDisplayName(settings.targetLang)}`)
     el('model-line').textContent = settings.model ?? ''
-    el('counts').textContent = view.countsLine
+    const counts = el('counts')
+    const sep = view.countsLine.indexOf(' translated')
+    if (sep > 0) {
+      const emphasized = document.createElement('span')
+      emphasized.className = 'font-medium text-fg'
+      emphasized.textContent = view.countsLine.slice(0, sep)
+      counts.replaceChildren(emphasized, view.countsLine.slice(sep))
+    } else {
+      counts.textContent = view.countsLine
+    }
     el<HTMLButtonElement>('revert').classList.toggle('hidden', !view.canRevert)
 
     const tab = tabId === undefined ? undefined : await browser.tabs.get(tabId)

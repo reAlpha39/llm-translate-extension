@@ -3,83 +3,65 @@
   <head>
     <meta charset="utf-8" />
     <title>LLM Translate</title>
-    <style>
-      body { width: 320px; margin: 0; font: 13px/1.5 system-ui; color: #111827; }
-      main { padding: 12px; }
-      .view { display: grid; gap: 10px; }
-      header { display: flex; align-items: center; gap: 6px; }
-      header h1 { flex: 1; }
-      h1 { font-size: 14px; margin: 0; }
-      button { padding: 6px 12px; border: 0; border-radius: 6px; cursor: pointer; font: inherit; }
-      .icon-button { background: none; padding: 2px 6px; font-size: 16px; line-height: 1; }
-      #translate { background: #3b82f6; color: white; }
-      #revert { background: #e5e7eb; }
-      code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; user-select: all; }
-      .muted { color: #6b7280; }
-      .hidden { display: none; }
-      #view-main label { display: flex; gap: 6px; align-items: center; }
-      ul { margin: 0; padding-left: 18px; }
-      form { display: grid; gap: 10px; }
-      form label { display: grid; gap: 4px; font-weight: 600; }
-      input, select, textarea { padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
-      form button { justify-self: start; background: #3b82f6; color: white; }
-      .hint { font-weight: 400; color: #6b7280; font-size: 12px; }
-      #message { min-height: 1.5em; margin: 0; }
-      #message.error { color: #b91c1c; }
-      #message.ok { color: #15803d; }
-      #message.warn { color: #b45309; }
-    </style>
   </head>
   <body>
     <main>
       <div id="view-main" class="view">
-        <header>
-          <h1>LLM Translate</h1>
+        <header class="flex items-center gap-2">
+          <h1 class="m-0 flex-1 text-sm font-bold tracking-tight">LLM Translate</h1>
           <button id="open-settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button>
         </header>
-        <p id="error" class="hidden">Extension error — reopen the popup.</p>
-        <section id="section-down" class="hidden">
-          <p><strong>LLM server not detected.</strong></p>
-          <ul id="guidance"></ul>
+        <p id="error" class="hidden text-error">Extension error — reopen the popup.</p>
+        <section id="section-down" class="card-error hidden space-y-2">
+          <p class="m-0 font-semibold">LLM server not detected.</p>
+          <ul id="guidance" class="m-0 list-disc space-y-1.5 pl-4 text-xs text-muted"></ul>
         </section>
-        <section id="section-no-model" class="hidden">
-          <p>No model selected. Pick one of your available models in settings.</p>
-          <button id="open-settings-1">Open settings</button>
+        <section id="section-no-model" class="card hidden space-y-2">
+          <p class="m-0">No model selected. Pick one of your available models in settings.</p>
+          <button id="open-settings-1" class="btn-secondary">Open settings</button>
         </section>
-        <section id="section-model-missing" class="hidden">
-          <p>Selected model <code id="missing-model"></code> isn't available on the server.</p>
-          <p class="muted">Load it in LM Studio, or pull it with Ollama.</p>
-          <button id="open-settings-2">Open settings</button>
+        <section id="section-model-missing" class="card hidden space-y-2">
+          <p class="m-0">
+            Selected model
+            <code id="missing-model" class="rounded-md bg-field px-1 font-mono text-xs select-all"></code>
+            isn't available on the server.
+          </p>
+          <p class="m-0 text-muted">Load it in LM Studio, or pull it with Ollama.</p>
+          <button id="open-settings-2" class="btn-secondary">Open settings</button>
         </section>
-        <section id="section-ready" class="hidden">
-          <p id="lang-pair"></p>
-          <p class="muted" id="model-line"></p>
-          <button id="translate">Translate page</button>
-          <button id="revert" class="hidden">Show original</button>
-          <p class="muted" id="counts"></p>
-          <label><input type="checkbox" id="auto" /> Always translate this site</label>
+        <section id="section-ready" class="hidden space-y-2">
+          <div>
+            <p id="lang-pair" class="m-0 text-[15px] font-semibold"></p>
+            <p id="model-line" class="m-0 text-[11px] text-muted"></p>
+          </div>
+          <button id="translate" class="btn-primary w-full">Translate page</button>
+          <button id="revert" class="btn-secondary hidden w-full">Show original</button>
+          <p id="counts" class="m-0 border-t border-divider pt-2 text-[11px] text-muted empty:hidden"></p>
+          <label class="flex items-center gap-2 text-xs">
+            <input type="checkbox" id="auto" class="accent-accent" /> Always translate this site
+          </label>
         </section>
       </div>
       <div id="view-settings" class="view hidden">
-        <header>
+        <header class="flex items-center gap-2">
           <button id="back" class="icon-button" title="Back" aria-label="Back">←</button>
-          <h1>Settings</h1>
+          <h1 class="m-0 text-sm font-bold tracking-tight">Settings</h1>
         </header>
-        <form id="form">
-          <label>LLM server endpoint
-            <input id="endpoint" type="text" placeholder="http://localhost:11434 or http://192.168.1.50:1234" />
+        <form id="form" class="grid gap-3">
+          <label class="grid gap-1 text-xs font-semibold">LLM server endpoint
+            <input id="endpoint" type="text" class="field font-mono" placeholder="http://localhost:11434 or http://192.168.1.50:1234" />
             <span class="hint">LM Studio, Ollama, or any OpenAI-compatible server. Non-localhost endpoints trigger a one-time permission prompt.</span>
           </label>
-          <label>API key (optional)
-            <input id="apiKey" type="password" placeholder="leave blank for LM Studio / Ollama" autocomplete="off" />
+          <label class="grid gap-1 text-xs font-semibold">API key (optional)
+            <input id="apiKey" type="password" class="field" placeholder="leave blank for LM Studio / Ollama" autocomplete="off" />
             <span class="hint">Only needed for hosted providers (OpenRouter, Groq, OpenAI). Sent as a Bearer token.</span>
           </label>
-          <label>Model
-            <select id="model"></select>
+          <label class="grid gap-1 text-xs font-semibold">Model
+            <select id="model" class="field"></select>
             <span class="hint" id="model-hint"></span>
           </label>
-          <label>Target language
-            <input id="targetLang" list="langs" placeholder="es" />
+          <label class="grid gap-1 text-xs font-semibold">Target language
+            <input id="targetLang" class="field" list="langs" placeholder="es" />
             <datalist id="langs">
               <option value="en"></option><option value="es"></option><option value="fr"></option>
               <option value="de"></option><option value="ja"></option><option value="zh"></option>
@@ -88,19 +70,19 @@
             </datalist>
             <span class="hint">BCP-47 code. Source language is auto-detected.</span>
           </label>
-          <label>Custom prompt (optional)
-            <textarea id="customPrompt" rows="3" maxlength="2000"></textarea>
+          <label class="grid gap-1 text-xs font-semibold">Custom prompt (optional)
+            <textarea id="customPrompt" class="field" rows="3" maxlength="2000"></textarea>
             <span class="hint">Added to every translation request. Example: Formal tone. Keep programming terms in English.</span>
           </label>
-          <label>Batch size (segments)
-            <input id="maxSegments" type="number" min="1" max="50" />
+          <label class="grid gap-1 text-xs font-semibold">Batch size (segments)
+            <input id="maxSegments" type="number" class="field" min="1" max="50" />
           </label>
-          <label>Batch size (characters)
-            <input id="maxChars" type="number" min="200" max="10000" step="100" />
+          <label class="grid gap-1 text-xs font-semibold">Batch size (characters)
+            <input id="maxChars" type="number" class="field" min="200" max="10000" step="100" />
           </label>
-          <button type="submit">Save</button>
-          <p id="message"></p>
-          <button type="button" id="grant" class="hidden">Allow access</button>
+          <button type="submit" class="btn-primary justify-self-start px-6">Save</button>
+          <p id="message" class="m-0 min-h-[1.5em] text-xs"></p>
+          <button type="button" id="grant" class="btn-grant hidden justify-self-start">Allow access</button>
         </form>
       </div>
     </main>
