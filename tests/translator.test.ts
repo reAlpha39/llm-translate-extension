@@ -13,6 +13,7 @@ const settings: Settings = {
   targetLang: 'es',
   maxSegments: 10,
   maxChars: 1500,
+  customPrompt: '',
 }
 
 /** chat stub: maps a JSON user message through fn, returns Ollama-shaped content */

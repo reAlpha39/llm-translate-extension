@@ -54,3 +54,11 @@ describe('settings apiKey', () => {
     expect((await getSettings()).apiKey).toBe('sk-test')
   })
 })
+
+describe('settings customPrompt', () => {
+  it('defaults customPrompt to empty and persists it', async () => {
+    expect((await getSettings()).customPrompt).toBe('')
+    await saveSettings({ customPrompt: 'Formal tone.' })
+    expect((await getSettings()).customPrompt).toBe('Formal tone.')
+  })
+})

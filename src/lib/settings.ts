@@ -10,6 +10,7 @@ export interface Settings {
   targetLang: string
   maxSegments: number
   maxChars: number
+  customPrompt: string
 }
 
 function defaultTargetLang(): string {
@@ -29,6 +30,7 @@ function defaults(): Settings {
     targetLang: defaultTargetLang(),
     maxSegments: 10,
     maxChars: 1500,
+    customPrompt: '',
   }
 }
 

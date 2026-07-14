@@ -10,6 +10,7 @@ const settings = (over: Partial<Settings> = {}): Settings => ({
   targetLang: 'es',
   maxSegments: 10,
   maxChars: 1500,
+  customPrompt: '',
   ...over,
 })
 
