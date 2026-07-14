@@ -1,6 +1,7 @@
 import './style.css'
 import { browser } from 'wxt/browser'
 import type { PageStatus, PingResult, WorkerResponses } from '@/lib/messages'
+import { languageDisplayName } from '@/lib/languageName'
 import { popupViewModel } from '@/lib/popupViewModel'
 import { getSettings } from '@/lib/settings'
 import { initSettingsForm, loadSettingsForm } from './settingsView'
@@ -63,7 +64,11 @@ async function render(): Promise<void> {
     }
 
     el('section-ready').classList.remove('hidden')
-    el('model-line').textContent = `Model: ${settings.model} → ${settings.targetLang}`
+    const arrow = document.createElement('span')
+    arrow.className = 'arrow'
+    arrow.textContent = '→'
+    el('lang-pair').replaceChildren('auto ', arrow, ` ${languageDisplayName(settings.targetLang)}`)
+    el('model-line').textContent = settings.model ?? ''
     el('counts').textContent = view.countsLine
     el<HTMLButtonElement>('revert').classList.toggle('hidden', !view.canRevert)
 

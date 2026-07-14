@@ -54,7 +54,7 @@ test('gear flips to settings; save round-trips; back reflects the change', async
 
   await popup.locator('#back').click()
   await expect(popup.locator('#section-ready')).toBeVisible()
-  await expect(popup.locator('#model-line')).toContainText('→ fr')
+  await expect(popup.locator('#lang-pair')).toContainText('French')
 
   // Reopening settings must not show the stale "Saved." message.
   await popup.locator('#open-settings').click()
