@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser'
 import type { WorkerResponses } from '@/lib/messages'
 import { getSettings } from '@/lib/settings'
-import { saveOptions } from './save'
+import { saveOptions } from '@/lib/optionsSave'
 
 function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T

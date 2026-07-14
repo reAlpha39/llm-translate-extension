@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing'
-import { MAX_CUSTOM_PROMPT_CHARS, saveOptions } from '../src/entrypoints/options/save'
+import { MAX_CUSTOM_PROMPT_CHARS, saveOptions } from '../src/lib/optionsSave'
 import { getSettings } from '../src/lib/settings'
 
 beforeEach(() => fakeBrowser.reset())
