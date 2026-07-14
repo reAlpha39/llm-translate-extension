@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser'
 import type { PageStatus, PingResult, WorkerResponses } from '@/lib/messages'
 import { popupViewModel } from '@/lib/popupViewModel'
 import { getSettings } from '@/lib/settings'
+import { initSettingsForm, loadSettingsForm } from './settingsView'
 
 function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T
@@ -100,13 +101,31 @@ async function sendToTab(type: 'startTranslate' | 'revert'): Promise<void> {
   }
 }
 
+function showView(view: 'main' | 'settings'): void {
+  el('view-main').classList.toggle('hidden', view !== 'main')
+  el('view-settings').classList.toggle('hidden', view !== 'settings')
+}
+
+async function openSettings(): Promise<void> {
+  showView('settings')
+  await loadSettingsForm() // fresh values every time the view opens
+}
+
 el('translate').addEventListener('click', () => void sendToTab('startTranslate'))
 el('revert').addEventListener('click', () => void sendToTab('revert'))
-el('open-options-1').addEventListener('click', () => void browser.runtime.openOptionsPage())
-el('open-options-2').addEventListener('click', () => void browser.runtime.openOptionsPage())
+el('open-settings').addEventListener('click', () => void openSettings())
+el('open-settings-1').addEventListener('click', () => void openSettings())
+el('open-settings-2').addEventListener('click', () => void openSettings())
+el('back').addEventListener('click', () => {
+  showView('main')
+  void render() // model/endpoint may have changed while in settings
+})
+
+initSettingsForm()
+if (location.hash === '#settings') void openSettings()
 
 void render()
 const REFRESH_MS = 1000
-setInterval(() => void render(), REFRESH_MS) // live progress while translating
+setInterval(() => void render(), REFRESH_MS) // live progress while translating; touches #view-main only
 
 export {}

@@ -13,11 +13,11 @@ export function popupViewModel(ping: PingResult, settings: Settings, status: Pag
   if (!ping.ok) {
     const guidance = [
       'Start your LLM server: launch LM Studio and enable its local server, or run `ollama serve`.',
-      "Then load a model and confirm the endpoint in this extension's options.",
+      "Then load a model and confirm the endpoint in this extension's settings.",
     ]
     if (ping.status === 401 || ping.status === 403) {
       guidance.push(
-        `Server rejected the request (${ping.status}): check the API key in options, ` +
+        `Server rejected the request (${ping.status}): check the API key in settings, ` +
           'or for Ollama set OLLAMA_ORIGINS=chrome-extension://* before starting it.',
       )
     }

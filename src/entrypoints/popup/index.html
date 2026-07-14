@@ -4,43 +4,102 @@
     <meta charset="utf-8" />
     <title>LLM Translate</title>
     <style>
-      body { width: 300px; margin: 0; font: 13px/1.5 system-ui; color: #111827; }
-      main { padding: 12px; display: grid; gap: 10px; }
+      body { width: 320px; margin: 0; font: 13px/1.5 system-ui; color: #111827; }
+      main { padding: 12px; }
+      .view { display: grid; gap: 10px; }
+      header { display: flex; align-items: center; gap: 6px; }
+      header h1 { flex: 1; }
       h1 { font-size: 14px; margin: 0; }
       button { padding: 6px 12px; border: 0; border-radius: 6px; cursor: pointer; font: inherit; }
+      .icon-button { background: none; padding: 2px 6px; font-size: 16px; line-height: 1; }
       #translate { background: #3b82f6; color: white; }
       #revert { background: #e5e7eb; }
       code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; user-select: all; }
       .muted { color: #6b7280; }
       .hidden { display: none; }
-      label { display: flex; gap: 6px; align-items: center; }
+      #view-main label { display: flex; gap: 6px; align-items: center; }
       ul { margin: 0; padding-left: 18px; }
+      form { display: grid; gap: 10px; }
+      form label { display: grid; gap: 4px; font-weight: 600; }
+      input, select, textarea { padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
+      form button { justify-self: start; background: #3b82f6; color: white; }
+      .hint { font-weight: 400; color: #6b7280; font-size: 12px; }
+      #message { min-height: 1.5em; margin: 0; }
+      #message.error { color: #b91c1c; }
+      #message.ok { color: #15803d; }
     </style>
   </head>
   <body>
     <main>
-      <h1>LLM Translate</h1>
-      <p id="error" class="hidden">Extension error — reopen the popup.</p>
-      <section id="section-down" class="hidden">
-        <p><strong>LLM server not detected.</strong></p>
-        <ul id="guidance"></ul>
-      </section>
-      <section id="section-no-model" class="hidden">
-        <p>No model selected. Pick one of your available models in options.</p>
-        <button id="open-options-1">Open options</button>
-      </section>
-      <section id="section-model-missing" class="hidden">
-        <p>Selected model <code id="missing-model"></code> isn't available on the server.</p>
-        <p class="muted">Load it in LM Studio, or pull it with Ollama.</p>
-        <button id="open-options-2">Open options</button>
-      </section>
-      <section id="section-ready" class="hidden">
-        <p class="muted" id="model-line"></p>
-        <button id="translate">Translate page</button>
-        <button id="revert" class="hidden">Show original</button>
-        <p class="muted" id="counts"></p>
-        <label><input type="checkbox" id="auto" /> Always translate this site</label>
-      </section>
+      <div id="view-main" class="view">
+        <header>
+          <h1>LLM Translate</h1>
+          <button id="open-settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button>
+        </header>
+        <p id="error" class="hidden">Extension error — reopen the popup.</p>
+        <section id="section-down" class="hidden">
+          <p><strong>LLM server not detected.</strong></p>
+          <ul id="guidance"></ul>
+        </section>
+        <section id="section-no-model" class="hidden">
+          <p>No model selected. Pick one of your available models in settings.</p>
+          <button id="open-settings-1">Open settings</button>
+        </section>
+        <section id="section-model-missing" class="hidden">
+          <p>Selected model <code id="missing-model"></code> isn't available on the server.</p>
+          <p class="muted">Load it in LM Studio, or pull it with Ollama.</p>
+          <button id="open-settings-2">Open settings</button>
+        </section>
+        <section id="section-ready" class="hidden">
+          <p class="muted" id="model-line"></p>
+          <button id="translate">Translate page</button>
+          <button id="revert" class="hidden">Show original</button>
+          <p class="muted" id="counts"></p>
+          <label><input type="checkbox" id="auto" /> Always translate this site</label>
+        </section>
+      </div>
+      <div id="view-settings" class="view hidden">
+        <header>
+          <button id="back" class="icon-button" title="Back" aria-label="Back">←</button>
+          <h1>Settings</h1>
+        </header>
+        <form id="form">
+          <label>LLM server endpoint
+            <input id="endpoint" type="text" placeholder="http://localhost:11434 or http://192.168.1.50:1234" />
+            <span class="hint">LM Studio, Ollama, or any OpenAI-compatible server. Non-localhost endpoints trigger a one-time permission prompt.</span>
+          </label>
+          <label>API key (optional)
+            <input id="apiKey" type="password" placeholder="leave blank for LM Studio / Ollama" autocomplete="off" />
+            <span class="hint">Only needed for hosted providers (OpenRouter, Groq, OpenAI). Sent as a Bearer token.</span>
+          </label>
+          <label>Model
+            <select id="model"></select>
+            <span class="hint" id="model-hint"></span>
+          </label>
+          <label>Target language
+            <input id="targetLang" list="langs" placeholder="es" />
+            <datalist id="langs">
+              <option value="en"></option><option value="es"></option><option value="fr"></option>
+              <option value="de"></option><option value="ja"></option><option value="zh"></option>
+              <option value="ko"></option><option value="pt"></option><option value="it"></option>
+              <option value="ru"></option><option value="ar"></option><option value="hi"></option>
+            </datalist>
+            <span class="hint">BCP-47 code. Source language is auto-detected.</span>
+          </label>
+          <label>Custom prompt (optional)
+            <textarea id="customPrompt" rows="3" maxlength="2000"></textarea>
+            <span class="hint">Added to every translation request. Example: Formal tone. Keep programming terms in English.</span>
+          </label>
+          <label>Batch size (segments)
+            <input id="maxSegments" type="number" min="1" max="50" />
+          </label>
+          <label>Batch size (characters)
+            <input id="maxChars" type="number" min="200" max="10000" step="100" />
+          </label>
+          <button type="submit">Save</button>
+          <p id="message"></p>
+        </form>
+      </div>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>
