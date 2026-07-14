@@ -30,6 +30,24 @@ describe('buildMessages', () => {
     expect(sys.content).toContain('previous answer was invalid')
     expect(buildMessages(['x'], 'es')[0].content).not.toContain('previous answer was invalid')
   })
+
+  it('prepends a custom prompt before the JSON array in the user message', () => {
+    const [sys, user] = buildMessages(['Hi'], 'es', false, 'Formal tone.')
+    expect(user.content).toBe('Formal tone.\n\n["Hi"]')
+    expect(sys.content).toBe(buildMessages(['Hi'], 'es')[0].content) // system prompt untouched
+  })
+
+  it('trims the custom prompt and ignores empty or whitespace-only values', () => {
+    expect(buildMessages(['Hi'], 'es', false, '  Formal tone.  ')[1].content).toBe('Formal tone.\n\n["Hi"]')
+    expect(buildMessages(['Hi'], 'es', false, '')[1]).toEqual(buildMessages(['Hi'], 'es')[1])
+    expect(buildMessages(['Hi'], 'es', false, '   ')[1]).toEqual(buildMessages(['Hi'], 'es')[1])
+  })
+
+  it('keeps the custom prompt on corrective retries', () => {
+    const [sys, user] = buildMessages(['x'], 'es', true, 'Formal tone.')
+    expect(sys.content).toContain('previous answer was invalid')
+    expect(user.content).toBe('Formal tone.\n\n["x"]')
+  })
 })
 
 describe('parseResponse', () => {

@@ -15,7 +15,12 @@ const CORRECTIVE_NOTE =
   ' Your previous answer was invalid. Reply with exactly one translated string per input string,' +
   ' in the same order, preserving every [[n]] and [[/n]] token exactly as given, with no additions.'
 
-export function buildMessages(texts: string[], targetLang: string, corrective = false): ChatMessage[] {
+export function buildMessages(
+  texts: string[],
+  targetLang: string,
+  corrective = false,
+  customPrompt = '',
+): ChatMessage[] {
   const lang = languageName(targetLang)
   const system =
     `You are a translation engine. Auto-detect the source language and translate each input string into ${lang}. ` +
@@ -24,9 +29,11 @@ export function buildMessages(texts: string[], targetLang: string, corrective = 
     'Keep every token exactly as written, wrapping the corresponding translated words. Never translate, drop, or invent tokens. ' +
     'Do not explain. Do not add keys or wrap the array in an object.' +
     (corrective ? CORRECTIVE_NOTE : '')
+  const custom = customPrompt.trim()
+  const payload = JSON.stringify(texts)
   return [
     { role: 'system', content: system },
-    { role: 'user', content: JSON.stringify(texts) },
+    { role: 'user', content: custom ? `${custom}\n\n${payload}` : payload },
   ]
 }
 
