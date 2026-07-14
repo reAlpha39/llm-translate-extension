@@ -13,23 +13,24 @@ export interface OptionsForm {
   customPrompt: string
 }
 
+export type SaveResult =
+  | { ok: true; needsGrant: false }
+  | { ok: true; needsGrant: true; pattern: string }
+  | { ok: false; error: string }
+
+/**
+ * Persist settings first, then report whether the endpoint's host permission
+ * is still missing. The grant is a separate, idempotent step: a permission
+ * prompt cannot run safely inside the action popup — the native dialog closes
+ * the popup, killing any code awaiting the result (and the save with it).
+ */
 export async function saveOptions(
   form: OptionsForm,
-  requestPermission: (pattern: string) => Promise<boolean>,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+  hasPermission: (pattern: string) => Promise<boolean>,
+): Promise<SaveResult> {
   const endpoint = normalizeEndpoint(form.endpoint)
   if (!endpoint) {
     return { ok: false, error: 'Endpoint must be a valid http(s) URL, e.g. http://localhost:11434' }
-  }
-  if (needsPermission(endpoint)) {
-    const granted = await requestPermission(originPattern(endpoint))
-    if (!granted) {
-      return {
-        ok: false,
-        error: `Permission for ${originPattern(endpoint)} was declined — settings not saved. ` +
-          'Custom endpoints need a one-time host permission.',
-      }
-    }
   }
   await saveSettings({
     endpoint,
@@ -40,5 +41,8 @@ export async function saveOptions(
     maxChars: form.maxChars,
     customPrompt: form.customPrompt.trim().slice(0, MAX_CUSTOM_PROMPT_CHARS),
   })
-  return { ok: true }
+  if (needsPermission(endpoint) && !(await hasPermission(originPattern(endpoint)))) {
+    return { ok: true, needsGrant: true, pattern: originPattern(endpoint) }
+  }
+  return { ok: true, needsGrant: false }
 }

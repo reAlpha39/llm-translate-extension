@@ -27,6 +27,7 @@
       #message { min-height: 1.5em; margin: 0; }
       #message.error { color: #b91c1c; }
       #message.ok { color: #15803d; }
+      #message.warn { color: #b45309; }
     </style>
   </head>
   <body>
@@ -98,6 +99,7 @@
           </label>
           <button type="submit">Save</button>
           <p id="message"></p>
+          <button type="button" id="grant" class="hidden">Allow access</button>
         </form>
       </div>
     </main>

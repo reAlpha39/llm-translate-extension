@@ -17,48 +17,49 @@ const form = {
 
 describe('saveOptions', () => {
   it('rejects an invalid endpoint without saving', async () => {
-    const requestPermission = vi.fn()
-    const result = await saveOptions({ ...form, endpoint: 'nope' }, requestPermission)
+    const hasPermission = vi.fn()
+    const result = await saveOptions({ ...form, endpoint: 'nope' }, hasPermission)
     expect(result.ok).toBe(false)
-    expect(requestPermission).not.toHaveBeenCalled()
+    expect(hasPermission).not.toHaveBeenCalled()
     expect((await getSettings()).model).toBeNull()
   })
 
-  it('saves the default endpoint without any permission prompt', async () => {
-    const requestPermission = vi.fn()
-    const result = await saveOptions(form, requestPermission)
-    expect(result).toEqual({ ok: true })
-    expect(requestPermission).not.toHaveBeenCalled()
+  it('saves the default endpoint without a permission check', async () => {
+    const hasPermission = vi.fn()
+    const result = await saveOptions(form, hasPermission)
+    expect(result).toEqual({ ok: true, needsGrant: false })
+    expect(hasPermission).not.toHaveBeenCalled()
     const s = await getSettings()
     expect(s).toMatchObject({ model: 'llama3.2', targetLang: 'es', maxSegments: 8, maxChars: 1200 })
   })
 
-  it('requests the specific origin pattern for a custom endpoint', async () => {
-    const requestPermission = vi.fn(async () => true)
-    const result = await saveOptions({ ...form, endpoint: 'http://192.168.1.2:11434/' }, requestPermission)
-    expect(result).toEqual({ ok: true })
-    expect(requestPermission).toHaveBeenCalledWith('http://192.168.1.2:11434/*')
+  it('saves a custom endpoint even when the grant is still missing', async () => {
+    const hasPermission = vi.fn(async () => false)
+    const result = await saveOptions({ ...form, endpoint: 'http://192.168.1.2:11434/' }, hasPermission)
+    expect(result).toEqual({ ok: true, needsGrant: true, pattern: 'http://192.168.1.2:11434/*' })
+    expect(hasPermission).toHaveBeenCalledWith('http://192.168.1.2:11434/*')
+    // The save must not be blocked on the grant: the popup cannot host the
+    // permission prompt (the dialog closes it), so settings persist first.
     expect((await getSettings()).endpoint).toBe('http://192.168.1.2:11434')
   })
 
-  it('rejects save with a clear message when the grant is declined', async () => {
-    const requestPermission = vi.fn(async () => false)
-    const result = await saveOptions({ ...form, endpoint: 'http://192.168.1.2:11434' }, requestPermission)
-    expect(result.ok).toBe(false)
-    expect((result as { error: string }).error).toContain('declined')
-    expect((await getSettings()).endpoint).toBe('http://localhost:11434') // unchanged
+  it('reports no grant needed when the custom origin is already permitted', async () => {
+    const hasPermission = vi.fn(async () => true)
+    const result = await saveOptions({ ...form, endpoint: 'http://192.168.1.2:11434' }, hasPermission)
+    expect(result).toEqual({ ok: true, needsGrant: false })
+    expect((await getSettings()).endpoint).toBe('http://192.168.1.2:11434')
   })
 
   it('trims and persists the custom prompt', async () => {
-    const requestPermission = vi.fn()
-    const result = await saveOptions({ ...form, customPrompt: '  Formal tone.  ' }, requestPermission)
-    expect(result).toEqual({ ok: true })
+    const hasPermission = vi.fn()
+    const result = await saveOptions({ ...form, customPrompt: '  Formal tone.  ' }, hasPermission)
+    expect(result).toEqual({ ok: true, needsGrant: false })
     expect((await getSettings()).customPrompt).toBe('Formal tone.')
   })
 
   it('caps the custom prompt at MAX_CUSTOM_PROMPT_CHARS', async () => {
-    const requestPermission = vi.fn()
-    await saveOptions({ ...form, customPrompt: 'x'.repeat(MAX_CUSTOM_PROMPT_CHARS + 5) }, requestPermission)
+    const hasPermission = vi.fn()
+    await saveOptions({ ...form, customPrompt: 'x'.repeat(MAX_CUSTOM_PROMPT_CHARS + 5) }, hasPermission)
     expect((await getSettings()).customPrompt).toHaveLength(MAX_CUSTOM_PROMPT_CHARS)
   })
 })

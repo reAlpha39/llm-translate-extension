@@ -80,3 +80,27 @@ test('manifest has no options page', async ({ serviceWorker }) => {
   expect(manifest.options_ui).toBeUndefined()
   expect(manifest.options_page).toBeUndefined()
 })
+
+test('non-default endpoint saves immediately and surfaces the grant button', async ({
+  context,
+  serviceWorker,
+  extensionId,
+}) => {
+  await seedSettings(serviceWorker)
+  const popup = await context.newPage()
+  await popup.goto(`chrome-extension://${extensionId}/popup.html#settings`)
+  await expect(popup.locator('#endpoint')).toHaveValue('http://localhost:11434')
+
+  // 127.0.0.1 is outside the manifest's localhost grant → needs a host permission.
+  await popup.fill('#endpoint', 'http://127.0.0.1:11434')
+  await popup.click('button[type=submit]')
+  await expect(popup.locator('#message')).toContainText('Allow access')
+  await expect(popup.locator('#grant')).toBeVisible()
+
+  // The save must not be blocked on the grant: settings persisted already,
+  // and reopening the view re-surfaces the pending grant.
+  await popup.reload()
+  await expect(popup.locator('#endpoint')).toHaveValue('http://127.0.0.1:11434')
+  await expect(popup.locator('#grant')).toBeVisible()
+  await expect(popup.locator('#message')).toContainText('Allow access')
+})
