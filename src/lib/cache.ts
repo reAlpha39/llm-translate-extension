@@ -4,8 +4,13 @@ const SEP = '\x00'
 const SESSION_PREFIX = 'tc:'
 const DEFAULT_MAX_MEMORY_ENTRIES = 500
 
-export async function cacheKey(model: string, targetLang: string, text: string): Promise<string> {
-  const data = new TextEncoder().encode([model, targetLang, text].join(SEP))
+export async function cacheKey(
+  model: string,
+  targetLang: string,
+  text: string,
+  customPrompt = '',
+): Promise<string> {
+  const data = new TextEncoder().encode([model, targetLang, text, customPrompt].join(SEP))
   const digest = await crypto.subtle.digest('SHA-256', data)
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
