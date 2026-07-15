@@ -19,6 +19,12 @@ export default defineContentScript({
     // iframe) join an in-progress manual translation via shouldAutoStart.
     const isTopFrame = window.top === window
 
+    // Worker unreachable during extension reload — flag miss degrades to
+    // pre-v4.1 behavior, no rethrow.
+    function reportTabTranslating(active: boolean): void {
+      void browser.runtime.sendMessage({ type: 'setTabTranslating', active }).catch(() => {})
+    }
+
     async function checkAutoStart(): Promise<void> {
       if (negligibleFrame) return
       const { start } = await browser.runtime.sendMessage({
@@ -32,11 +38,11 @@ export default defineContentScript({
       switch (message.type) {
         case 'startTranslate':
           void session.start()
-          if (isTopFrame) void browser.runtime.sendMessage({ type: 'setTabTranslating', active: true })
+          if (isTopFrame) reportTabTranslating(true)
           return Promise.resolve({ ok: true })
         case 'revert':
           session.revert()
-          if (isTopFrame) void browser.runtime.sendMessage({ type: 'setTabTranslating', active: false })
+          if (isTopFrame) reportTabTranslating(false)
           return Promise.resolve({ ok: true })
         case 'getPageStatus':
           return Promise.resolve(session.status())

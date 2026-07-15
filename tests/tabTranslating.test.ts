@@ -24,6 +24,12 @@ describe('tabTranslating registry', () => {
     expect(await isTabTranslating(1)).toBe(false)
     expect(await isTabTranslating(2)).toBe(true)
   })
+
+  it('concurrent writes for different tabs do not clobber each other', async () => {
+    await Promise.all([setTabTranslating(1, true), setTabTranslating(2, true)])
+    expect(await isTabTranslating(1)).toBe(true)
+    expect(await isTabTranslating(2)).toBe(true)
+  })
 })
 
 describe('shouldAutoStart', () => {

@@ -55,15 +55,17 @@ export default defineBackground(() => {
   // the stale flag and restart translation on the new page.
   browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (changeInfo.url) {
-      void setTabTranslating(tabId, false).then(() => {
-        browser.tabs.sendMessage(tabId, { type: 'urlChanged' }).catch(() => {
-          // Tab has no content script (chrome://, store pages) — expected, ignore.
+      void setTabTranslating(tabId, false)
+        .catch((err) => console.debug('[llmt] tabTranslating clear failed', err))
+        .then(() => {
+          browser.tabs.sendMessage(tabId, { type: 'urlChanged' }).catch(() => {
+            // Tab has no content script (chrome://, store pages) — expected, ignore.
+          })
         })
-      })
     }
   })
 
   browser.tabs.onRemoved.addListener((tabId) => {
-    void setTabTranslating(tabId, false)
+    void setTabTranslating(tabId, false).catch((err) => console.debug('[llmt] tabTranslating clear failed', err))
   })
 })
