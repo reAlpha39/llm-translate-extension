@@ -62,3 +62,19 @@ describe('settings customPrompt', () => {
     expect((await getSettings()).customPrompt).toBe('Formal tone.')
   })
 })
+
+describe('settings sourceLang', () => {
+  it('defaults sourceLang to empty string (auto-detect)', async () => {
+    expect((await getSettings()).sourceLang).toBe('')
+  })
+
+  it('fills sourceLang for legacy stored settings saved without it', async () => {
+    await saveSettings({ model: 'llama3.2' }) // legacy-shaped patch, no sourceLang key
+    expect((await getSettings()).sourceLang).toBe('')
+  })
+
+  it('round-trips sourceLang through save', async () => {
+    await saveSettings({ sourceLang: 'ja' })
+    expect((await getSettings()).sourceLang).toBe('ja')
+  })
+})

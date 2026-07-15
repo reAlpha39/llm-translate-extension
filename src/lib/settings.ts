@@ -8,6 +8,7 @@ export interface Settings {
   apiKey: string
   model: string | null
   targetLang: string
+  sourceLang: string
   maxSegments: number
   maxChars: number
   customPrompt: string
@@ -28,6 +29,7 @@ function defaults(): Settings {
     apiKey: '',
     model: null,
     targetLang: defaultTargetLang(),
+    sourceLang: '',
     maxSegments: 10,
     maxChars: 1500,
     customPrompt: '',

@@ -11,6 +11,7 @@ const settings: Settings = {
   apiKey: '',
   model: 'llama3.2',
   targetLang: 'es',
+  sourceLang: '',
   maxSegments: 10,
   maxChars: 1500,
   customPrompt: '',
