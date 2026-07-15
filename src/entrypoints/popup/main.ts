@@ -21,7 +21,9 @@ async function targetTabId(): Promise<number | undefined> {
 async function pageStatus(tabId: number | undefined): Promise<PageStatus | null> {
   if (tabId === undefined) return null
   try {
-    return await browser.tabs.sendMessage(tabId, { type: 'getPageStatus' })
+    // frameId 0 = top frame: with allFrames injection, several frames respond
+    // and the first would win the race. Counts stay top-frame-only for v1.
+    return await browser.tabs.sendMessage(tabId, { type: 'getPageStatus' }, { frameId: 0 })
   } catch {
     return null // no content script in this tab (chrome://, store, …)
   }
