@@ -15,6 +15,7 @@ export class TranslationSession {
   private state: PageStatus['state'] = 'idle'
   private intersection?: IntersectionObserver
   private mutation?: MutationObserver
+  private emptyMarkGuard?: MutationObserver
   private active = false
 
   async start(): Promise<void> {
@@ -55,8 +56,32 @@ export class TranslationSession {
       void this.drainAll()
     })
 
+    // Polymer components (YouTube's yt-formatted-string) track the text node THEY
+    // stamped: after apply() swaps it, their next internal re-evaluation marks the
+    // element is-empty even though it holds our translation — and site CSS hides
+    // [is-empty], vanishing translated titles. Strip the stale marker from blocks
+    // we demonstrably filled. Removals can't loop: the follow-up mutation record
+    // fails the hasAttribute check.
+    this.emptyMarkGuard = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        const el = m.target as Element
+        if (
+          el.getAttribute('data-llmt') === 'done' &&
+          el.hasAttribute('is-empty') &&
+          el.hasChildNodes()
+        ) {
+          el.removeAttribute('is-empty')
+        }
+      }
+    })
+
     this.enqueue(this.registry.collect(document.body))
     this.mutation.observe(document.body, { childList: true, subtree: true })
+    this.emptyMarkGuard.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['is-empty'],
+      subtree: true,
+    })
     await this.drainAll()
   }
 
@@ -173,6 +198,7 @@ export class TranslationSession {
   revert(): void {
     this.intersection?.disconnect()
     this.mutation?.disconnect()
+    this.emptyMarkGuard?.disconnect()
     hideOfflineToast()
     for (const el of this.blocks.values()) clearPending(el)
     this.registry.revertAll()

@@ -264,4 +264,37 @@ describe('TranslationSession', () => {
     expect(document.getElementById('kept')?.textContent).toBe('KEPT MESSAGE')
     expect(session.status()).toEqual({ state: 'done', translated: 2, skipped: 0, pending: 0 })
   })
+
+  it('strips a stale is-empty marker added to a translated block (real MutationObserver)', async () => {
+    // YouTube's yt-formatted-string re-marks itself is-empty after apply() swaps
+    // the text node it stamped, and site CSS hides [is-empty] — the title vanishes.
+    ;(globalThis as any).MutationObserver = RealMutationObserver
+    document.body.innerHTML = '<h1>title one</h1>'
+    const session = new TranslationSession()
+    await session.start()
+    await flushMacrotasks()
+    const h1 = document.querySelector('h1')!
+    expect(h1.getAttribute('data-llmt')).toBe('done')
+
+    h1.setAttribute('is-empty', '') // component's stale emptiness bookkeeping
+    await flushMacrotasks()
+    expect(h1.hasAttribute('is-empty')).toBe(false)
+    expect(h1.textContent).toBe('TITLE ONE')
+  })
+
+  it('leaves is-empty alone on elements it did not translate (real MutationObserver)', async () => {
+    ;(globalThis as any).MutationObserver = RealMutationObserver
+    document.body.innerHTML = '<h1>title one</h1>'
+    const session = new TranslationSession()
+    await session.start()
+    await flushMacrotasks()
+
+    // A genuinely empty element the extension never touched keeps its marker.
+    const spacer = document.createElement('div')
+    document.body.append(spacer)
+    await flushMacrotasks()
+    spacer.setAttribute('is-empty', '')
+    await flushMacrotasks()
+    expect(spacer.hasAttribute('is-empty')).toBe(true)
+  })
 })
