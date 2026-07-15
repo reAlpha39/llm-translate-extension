@@ -10,6 +10,7 @@ const form = {
   apiKey: '',
   model: 'llama3.2',
   targetLang: 'es',
+  sourceLang: '',
   maxSegments: 8,
   maxChars: 1200,
   customPrompt: '',
@@ -61,5 +62,18 @@ describe('saveOptions', () => {
     const hasPermission = vi.fn()
     await saveOptions({ ...form, customPrompt: 'x'.repeat(MAX_CUSTOM_PROMPT_CHARS + 5) }, hasPermission)
     expect((await getSettings()).customPrompt).toHaveLength(MAX_CUSTOM_PROMPT_CHARS)
+  })
+
+  it('trims and persists the source language', async () => {
+    const hasPermission = vi.fn()
+    const result = await saveOptions({ ...form, sourceLang: ' ja ' }, hasPermission)
+    expect(result).toEqual({ ok: true, needsGrant: false })
+    expect((await getSettings()).sourceLang).toBe('ja')
+  })
+
+  it('saves whitespace-only source language as empty (auto-detect)', async () => {
+    const hasPermission = vi.fn()
+    await saveOptions({ ...form, sourceLang: '   ' }, hasPermission)
+    expect((await getSettings()).sourceLang).toBe('')
   })
 })

@@ -8,6 +8,7 @@ export interface OptionsForm {
   apiKey: string
   model: string | null
   targetLang: string
+  sourceLang: string
   maxSegments: number
   maxChars: number
   customPrompt: string
@@ -37,6 +38,7 @@ export async function saveOptions(
     apiKey: form.apiKey.trim(),
     model: form.model,
     targetLang: form.targetLang.trim() || 'en',
+    sourceLang: form.sourceLang.trim(),
     maxSegments: form.maxSegments,
     maxChars: form.maxChars,
     customPrompt: form.customPrompt.trim().slice(0, MAX_CUSTOM_PROMPT_CHARS),
