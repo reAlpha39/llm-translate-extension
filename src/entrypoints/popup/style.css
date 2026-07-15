@@ -18,6 +18,7 @@
   --error-card: rgba(204, 74, 69, 0.1);
   --error-card-border: rgba(204, 74, 69, 0.25);
   --wash: linear-gradient(135deg, #dce4f5, #eadcf0 60%, #d8ecea);
+  --wash-base: #dfe4f2;
   --glow: 0 4px 14px rgba(100, 90, 255, 0.35);
 }
 
@@ -39,6 +40,7 @@
     --error-card: rgba(224, 113, 107, 0.12);
     --error-card-border: rgba(224, 113, 107, 0.3);
     --wash: linear-gradient(135deg, #23263a, #2e2440 60%, #1f3038);
+    --wash-base: #23263a;
     --glow: 0 4px 14px rgba(124, 138, 255, 0.3);
   }
 }
@@ -57,14 +59,15 @@
 
 @layer base {
   html {
-    background: var(--wash);
+    background-color: var(--wash-base);
+    background-image: var(--wash);
+    overscroll-behavior: none;
   }
   body {
     width: 320px;
     margin: 0;
     background: var(--wash);
     color: var(--fg);
-    overscroll-behavior: none;
     font: 13px/1.5 ui-sans-serif, system-ui, sans-serif;
   }
   main {
