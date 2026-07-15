@@ -5,7 +5,6 @@
   --fg: #2a2d3a;
   --muted: #5e6378;
   --glass: rgba(255, 255, 255, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.9);
   --field: rgba(255, 255, 255, 0.8);
   --hairline: rgba(140, 145, 170, 0.35);
   --divider: rgba(140, 145, 170, 0.25);
@@ -19,7 +18,6 @@
   --error-card: rgba(204, 74, 69, 0.1);
   --error-card-border: rgba(204, 74, 69, 0.25);
   --wash: linear-gradient(135deg, #dce4f5, #eadcf0 60%, #d8ecea);
-  --panel-shadow: 0 8px 24px rgba(80, 90, 140, 0.18);
   --glow: 0 4px 14px rgba(100, 90, 255, 0.35);
 }
 
@@ -28,7 +26,6 @@
     --fg: #e8e9f2;
     --muted: #a6aac2;
     --glass: rgba(30, 32, 48, 0.6);
-    --glass-border: rgba(255, 255, 255, 0.12);
     --field: rgba(255, 255, 255, 0.08);
     --hairline: rgba(255, 255, 255, 0.16);
     --divider: rgba(255, 255, 255, 0.12);
@@ -42,7 +39,6 @@
     --error-card: rgba(224, 113, 107, 0.12);
     --error-card-border: rgba(224, 113, 107, 0.3);
     --wash: linear-gradient(135deg, #23263a, #2e2440 60%, #1f3038);
-    --panel-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     --glow: 0 4px 14px rgba(124, 138, 255, 0.3);
   }
 }
@@ -60,20 +56,21 @@
 }
 
 @layer base {
+  html {
+    background: var(--wash);
+  }
   body {
     width: 320px;
     margin: 0;
     background: var(--wash);
     color: var(--fg);
+    overscroll-behavior: none;
     font: 13px/1.5 ui-sans-serif, system-ui, sans-serif;
   }
   main {
-    margin: 12px;
+    margin: 0;
     padding: 16px;
     background: var(--glass);
-    border: 1px solid var(--glass-border);
-    border-radius: 16px;
-    box-shadow: var(--panel-shadow);
     backdrop-filter: blur(8px);
   }
   button {
