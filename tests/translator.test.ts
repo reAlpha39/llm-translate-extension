@@ -214,4 +214,32 @@ describe('translateSegments', () => {
     await translateSegments([{ id: 2, text: 'hello' }], { settings, cache, chat })
     expect(chat).toHaveBeenCalledTimes(2) // entry written under 'Formal tone.' must not serve ''
   })
+
+  it('passes settings.sourceLang to buildMessages (system prompt pins direction)', async () => {
+    const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
+      const texts = JSON.parse(messages[1].content) as string[]
+      return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
+    })
+    await translateSegments(
+      [{ id: 1, text: 'hi' }],
+      { settings: { ...settings, sourceLang: 'ja' }, cache: new TranslationCache(10), chat },
+    )
+    expect((chat.mock.calls[0][2] as { content: string }[])[0].content).toContain(
+      'Translate each input string from Japanese into Spanish.',
+    )
+  })
+
+  it('does not serve cache entries across different source languages', async () => {
+    const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
+      const texts = JSON.parse(messages[1].content) as string[]
+      return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
+    })
+    const cache = new TranslationCache(10)
+    await translateSegments([{ id: 1, text: 'hello' }], { settings, cache, chat })
+    await translateSegments(
+      [{ id: 2, text: 'hello' }],
+      { settings: { ...settings, sourceLang: 'ja' }, cache, chat },
+    )
+    expect(chat).toHaveBeenCalledTimes(2) // same text, different source lang → cache miss
+  })
 })
