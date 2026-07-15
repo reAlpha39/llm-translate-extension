@@ -15,6 +15,8 @@ export type WorkerRequest =
   | { type: 'listModels' }
   | { type: 'getAutoTranslate'; origin: string }
   | { type: 'setAutoTranslate'; origin: string; enabled: boolean }
+  | { type: 'shouldAutoStart'; origin: string }
+  | { type: 'setTabTranslating'; active: boolean }
 
 export type PingResult =
   | { ok: true; models: string[]; modelInstalled: boolean }
@@ -26,6 +28,8 @@ export interface WorkerResponses {
   listModels: { models: string[] }
   getAutoTranslate: { enabled: boolean }
   setAutoTranslate: { ok: true }
+  shouldAutoStart: { start: boolean }
+  setTabTranslating: { ok: true }
 }
 
 /** Popup/worker → content script (tab messages) */

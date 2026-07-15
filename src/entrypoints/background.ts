@@ -4,6 +4,7 @@ import { TranslationCache } from '@/lib/cache'
 import type { PingResult, WorkerRequest } from '@/lib/messages'
 import { chatBatch, listModels } from '@/lib/provider'
 import { getSettings } from '@/lib/settings'
+import { setTabTranslating, shouldAutoStart } from '@/lib/tabTranslating'
 import { translateSegments } from '@/lib/translator'
 
 export default defineBackground(() => {
@@ -22,7 +23,7 @@ export default defineBackground(() => {
     }
   }
 
-  browser.runtime.onMessage.addListener((message: WorkerRequest) => {
+  browser.runtime.onMessage.addListener((message: WorkerRequest, sender) => {
     switch (message.type) {
       case 'translateSegments':
         return (async () =>
@@ -39,15 +40,30 @@ export default defineBackground(() => {
         return isAutoOrigin(message.origin).then((enabled) => ({ enabled }))
       case 'setAutoTranslate':
         return setAutoOrigin(message.origin, message.enabled).then(() => ({ ok: true as const }))
+      case 'shouldAutoStart':
+        return shouldAutoStart(message.origin, sender.tab?.id).then((start) => ({ start }))
+      case 'setTabTranslating':
+        return (async () => {
+          if (sender.tab?.id !== undefined) await setTabTranslating(sender.tab.id, message.active)
+          return { ok: true as const }
+        })()
     }
   })
 
-  // SPA navigation: tell the tab its URL changed so it can revert + re-check auto-translate.
+  // SPA navigation: drop the manual-translate flag first, then tell the tab its
+  // URL changed so frames revert + re-check — otherwise the re-check would see
+  // the stale flag and restart translation on the new page.
   browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (changeInfo.url) {
-      browser.tabs.sendMessage(tabId, { type: 'urlChanged' }).catch(() => {
-        // Tab has no content script (chrome://, store pages) — expected, ignore.
+      void setTabTranslating(tabId, false).then(() => {
+        browser.tabs.sendMessage(tabId, { type: 'urlChanged' }).catch(() => {
+          // Tab has no content script (chrome://, store pages) — expected, ignore.
+        })
       })
     }
+  })
+
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void setTabTranslating(tabId, false)
   })
 })
