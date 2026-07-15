@@ -9,8 +9,11 @@ export async function cacheKey(
   targetLang: string,
   text: string,
   customPrompt = '',
+  sourceLang = '',
 ): Promise<string> {
-  const data = new TextEncoder().encode([model, targetLang, text, customPrompt].join(SEP))
+  const data = new TextEncoder().encode(
+    [model, targetLang, text, customPrompt, sourceLang].join(SEP),
+  )
   const digest = await crypto.subtle.digest('SHA-256', data)
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
