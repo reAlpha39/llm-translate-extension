@@ -20,10 +20,16 @@ export function buildMessages(
   targetLang: string,
   corrective = false,
   customPrompt = '',
+  sourceLang = '',
 ): ChatMessage[] {
   const lang = languageName(targetLang)
+  const src = sourceLang.trim()
+  const srcName = src ? languageName(src) : ''
+  const direction = src
+    ? `Translate each input string from ${srcName} into ${lang}. Every output string must be in ${lang} — never reply in ${srcName}.`
+    : `Auto-detect the source language and translate each input string into ${lang}.`
   const system =
-    `You are a translation engine. Auto-detect the source language and translate each input string into ${lang}. ` +
+    `You are a translation engine. ${direction} ` +
     'The input is a JSON array of strings. Reply with ONLY a JSON array of the translated strings, same length, same order. ' +
     'Strings may contain placeholder tokens like [[1]] and [[/1]] that mark formatting. ' +
     'Keep every token exactly as written, wrapping the corresponding translated words. Never translate, drop, or invent tokens. ' +

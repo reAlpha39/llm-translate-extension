@@ -48,6 +48,29 @@ describe('buildMessages', () => {
     expect(sys.content).toContain('previous answer was invalid')
     expect(user.content).toBe('Formal tone.\n\n["x"]')
   })
+
+  it('pins direction when sourceLang is set', () => {
+    const [sys] = buildMessages(['Hi'], 'en', false, '', 'ja')
+    expect(sys.content).toContain('Translate each input string from Japanese into English.')
+    expect(sys.content).toContain('Every output string must be in English — never reply in Japanese.')
+    expect(sys.content).not.toContain('Auto-detect')
+  })
+
+  it('keeps auto-detect wording when sourceLang is empty, whitespace, or omitted', () => {
+    expect(buildMessages(['Hi'], 'en')[0].content).toContain(
+      'Auto-detect the source language and translate each input string into English.',
+    )
+    expect(buildMessages(['Hi'], 'en', false, '', '')[0]).toEqual(buildMessages(['Hi'], 'en')[0])
+    expect(buildMessages(['Hi'], 'en', false, '', '   ')[0]).toEqual(buildMessages(['Hi'], 'en')[0])
+  })
+
+  it('keeps the JSON contract, token rules, corrective note, and custom prompt with sourceLang set', () => {
+    const [sys, user] = buildMessages(['x'], 'en', true, 'Formal tone.', 'ja')
+    expect(sys.content.toLowerCase()).toContain('json')
+    expect(sys.content).toContain('[[')
+    expect(sys.content).toContain('previous answer was invalid')
+    expect(user.content).toBe('Formal tone.\n\n["x"]')
+  })
 })
 
 describe('parseResponse', () => {
