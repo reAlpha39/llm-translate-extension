@@ -137,6 +137,11 @@ export class TranslationSession {
         const block = this.blocks.get(result.id)
         if (block) clearPending(block)
         this.registry.apply(result.id, result.translated)
+        // Done/skipped ids are never looked up through blocks/intersection again —
+        // the registry keeps the record for revert(), so release tracking here to
+        // keep both bounded on long-lived pages (e.g. a multi-hour live chat).
+        this.blocks.delete(result.id)
+        if (block) this.intersection?.unobserve(block)
       }
 
       if (response.providerDown) {

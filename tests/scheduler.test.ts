@@ -22,8 +22,10 @@ class FakeObserver {
     this.callback = cb
     FakeObserver.instances.push(this)
   }
-  observe() {}
-  unobserve() {}
+  observed: unknown[] = []
+  unobserved: unknown[] = []
+  observe(el: unknown) { this.observed.push(el) }
+  unobserve(el: unknown) { this.unobserved.push(el) }
   disconnect() {}
   takeRecords() { return [] }
 }
@@ -53,6 +55,16 @@ describe('TranslationSession', () => {
     expect(document.querySelector('h1')?.textContent).toBe('TITLE ONE')
     expect(document.querySelector('p')?.innerHTML).toBe('PARA <b>TWO</b>')
     expect(session.status()).toEqual({ state: 'done', translated: 2, skipped: 0, pending: 0 })
+  })
+
+  it('releases translated blocks from tracking once done (bounded memory on long-lived pages)', async () => {
+    const session = new TranslationSession()
+    await session.start()
+    // IntersectionObserver is constructed before the MutationObserver in start().
+    const io = FakeObserver.instances[0]
+    expect(io.observed).toHaveLength(2)
+    // Every observed block was released once translated — none lingers after done.
+    expect(new Set(io.unobserved)).toEqual(new Set(io.observed))
   })
 
   it('revert() restores the original DOM and idle state', async () => {
