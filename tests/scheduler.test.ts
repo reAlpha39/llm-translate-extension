@@ -23,6 +23,7 @@ class FakeObserver {
     FakeObserver.instances.push(this)
   }
   observe() {}
+  unobserve() {}
   disconnect() {}
   takeRecords() { return [] }
 }
@@ -201,5 +202,54 @@ describe('TranslationSession', () => {
     // Exactly one block translated — no phantom "MUNDO" segment enqueued/translated.
     expect(session.status()).toEqual({ state: 'done', translated: 1, skipped: 0, pending: 0 })
     expect(document.querySelector('p')?.innerHTML).toBe('HOLA <b>MUNDO</b>')
+  })
+
+  it('drops queued blocks removed from the DOM before spending LLM work', async () => {
+    fakeBrowser.reset()
+    document.body.innerHTML = '<h1>title one</h1>'
+    const sentTexts: string[] = []
+    let release!: (v: unknown) => void
+    const gate = new Promise((r) => (release = r))
+    let call = 0
+    fakeBrowser.runtime.onMessage.addListener((raw: unknown) => {
+      const msg = raw as WorkerRequest
+      if (msg.type !== 'translateSegments') return
+      call++
+      sentTexts.push(...msg.segments.map((s) => s.text))
+      const respond = () => ({
+        results: msg.segments.map((s) => ({ id: s.id, translated: uppercaseOutsideTokens(s.text) })),
+        providerDown: false,
+      })
+      if (call === 1) return gate.then(respond) // hold the first batch in flight
+      return Promise.resolve(respond())
+    })
+
+    const session = new TranslationSession()
+    const started = session.start() // first batch (h1) hangs on the gate
+    await flushMacrotasks(2)
+    expect(call).toBe(1)
+
+    // Two chat-like messages arrive while the batch is in flight; one is pruned
+    // from the DOM before the queue drains again.
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<p id="gone">pruned message</p><p id="kept">kept message</p>',
+    )
+    const mutationObserver = FakeObserver.instances[1]
+    mutationObserver.callback([
+      {
+        addedNodes: [document.getElementById('gone')!, document.getElementById('kept')!],
+      } as unknown as MutationRecord,
+    ])
+    await flushMacrotasks(2)
+    document.getElementById('gone')!.remove()
+
+    release({}) // unblock the first batch; the drain loop continues
+    await started
+    await flushMacrotasks()
+
+    expect(sentTexts.join('|')).not.toContain('pruned message')
+    expect(document.getElementById('kept')?.textContent).toBe('KEPT MESSAGE')
+    expect(session.status()).toEqual({ state: 'done', translated: 2, skipped: 0, pending: 0 })
   })
 })

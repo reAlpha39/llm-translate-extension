@@ -81,9 +81,28 @@ export class TranslationSession {
     if (this.state === 'translating') this.state = 'done'
   }
 
+  /**
+   * Drop queued blocks that left the DOM (live chat prunes old messages) so no
+   * LLM work is spent on them. Off-screen-but-connected blocks are untouched —
+   * whole-page translation queues below-the-fold content on purpose. In-flight
+   * batches were already deleted from the queue, so they are never swept.
+   */
+  private sweepDisconnected(): void {
+    for (const [id] of this.queue) {
+      const block = this.blocks.get(id)
+      if (!block || block.isConnected) continue
+      this.queue.delete(id)
+      this.blocks.delete(id)
+      this.intersection?.unobserve(block)
+      clearPending(block)
+      this.registry.discard(id)
+    }
+  }
+
   private async drainLoop(): Promise<void> {
     const settings = await getSettings()
     while (this.queue.size > 0 && this.state !== 'paused') {
+      this.sweepDisconnected()
       const [batch] = makeBatches([...this.queue.values()], {
         maxSegments: settings.maxSegments,
         maxChars: settings.maxChars,
