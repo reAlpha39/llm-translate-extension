@@ -60,6 +60,10 @@
             <select id="model" class="field"></select>
             <span class="hint" id="model-hint"></span>
           </label>
+          <label class="grid gap-1 text-xs font-semibold">Source language (optional)
+            <input id="sourceLang" class="field" list="langs" placeholder="auto" />
+            <span class="hint">BCP-47 code. Blank = auto-detect.</span>
+          </label>
           <label class="grid gap-1 text-xs font-semibold">Target language
             <input id="targetLang" class="field" list="langs" placeholder="es" />
             <datalist id="langs">
@@ -68,7 +72,7 @@
               <option value="ko"></option><option value="pt"></option><option value="it"></option>
               <option value="ru"></option><option value="ar"></option><option value="hi"></option>
             </datalist>
-            <span class="hint">BCP-47 code. Source language is auto-detected.</span>
+            <span class="hint">BCP-47 code.</span>
           </label>
           <label class="grid gap-1 text-xs font-semibold">Custom prompt (optional)
             <textarea id="customPrompt" class="field" rows="3" maxlength="2000"></textarea>

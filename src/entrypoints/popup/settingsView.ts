@@ -65,6 +65,7 @@ export async function loadSettingsForm(): Promise<void> {
     const settings = await getSettings()
     el<HTMLInputElement>('endpoint').value = settings.endpoint
     el<HTMLInputElement>('apiKey').value = settings.apiKey
+    el<HTMLInputElement>('sourceLang').value = settings.sourceLang
     el<HTMLInputElement>('targetLang').value = settings.targetLang
     el<HTMLInputElement>('maxSegments').value = String(settings.maxSegments)
     el<HTMLInputElement>('maxChars').value = String(settings.maxChars)
@@ -119,6 +120,7 @@ export function initSettingsForm(): void {
           apiKey: el<HTMLInputElement>('apiKey').value,
           // Select may still be empty while /v1/models loads — keep the stored model.
           model: el<HTMLSelectElement>('model').value || (await getSettings()).model,
+          sourceLang: el<HTMLInputElement>('sourceLang').value,
           targetLang: el<HTMLInputElement>('targetLang').value,
           maxSegments: Number(el<HTMLInputElement>('maxSegments').value) || 10,
           maxChars: Number(el<HTMLInputElement>('maxChars').value) || 1500,

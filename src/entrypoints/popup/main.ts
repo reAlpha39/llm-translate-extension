@@ -69,7 +69,8 @@ async function render(): Promise<void> {
     const arrow = document.createElement('span')
     arrow.className = 'arrow'
     arrow.textContent = '→'
-    el('lang-pair').replaceChildren('auto ', arrow, ` ${languageDisplayName(settings.targetLang)}`)
+    const sourceName = settings.sourceLang ? languageDisplayName(settings.sourceLang) : 'auto'
+    el('lang-pair').replaceChildren(`${sourceName} `, arrow, ` ${languageDisplayName(settings.targetLang)}`)
     el('model-line').textContent = settings.model ?? ''
     const counts = el('counts')
     const sep = view.countsLine.indexOf(' translated')
