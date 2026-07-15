@@ -115,3 +115,24 @@ describe('loose-text wrappers (mixed content)', () => {
     expect(document.body.innerHTML).toBe(before) // synthetic span fully removed
   })
 })
+
+describe('discard', () => {
+  it('removes a pending record from counts', () => {
+    const [title] = registry.collect(document.body)
+    expect(registry.discard(title.id)).toBe(true)
+    expect(registry.counts()).toEqual({ translated: 0, skipped: 0, pending: 2 })
+  })
+
+  it('leaves done and skipped records untouched', () => {
+    const [title, , second] = registry.collect(document.body)
+    registry.apply(title.id, 'Título') // done
+    registry.apply(second.id, null) // skipped
+    expect(registry.discard(title.id)).toBe(false)
+    expect(registry.discard(second.id)).toBe(false)
+    expect(registry.counts()).toEqual({ translated: 1, skipped: 1, pending: 1 })
+  })
+
+  it('returns false for unknown ids', () => {
+    expect(registry.discard(999)).toBe(false)
+  })
+})

@@ -51,6 +51,18 @@ export class SegmentRegistry {
     return true
   }
 
+  /**
+   * Forget a still-pending record whose block left the DOM (e.g. live chat
+   * pruning old messages). Done/skipped records are kept so revert works.
+   * The block stays in `known`, so a re-attached block is not re-collected.
+   */
+  discard(id: number): boolean {
+    const record = this.records.get(id)
+    if (!record || record.state !== 'pending') return false
+    this.records.delete(id)
+    return true
+  }
+
   revertAll(): void {
     for (const record of this.records.values()) {
       if (record.block.hasAttribute('data-llmt-wrap')) {
