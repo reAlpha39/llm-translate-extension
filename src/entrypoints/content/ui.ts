@@ -1,3 +1,5 @@
+import { DONE_ATTR, DONE_VALUE, PENDING_ATTR } from '@/lib/marks'
+
 const STYLE_ID = 'llmt-style'
 const TOAST_ID = 'llmt-toast'
 
@@ -6,7 +8,7 @@ export function ensureStyles(): void {
   const style = document.createElement('style')
   style.id = STYLE_ID
   style.textContent = `
-    [data-llmt-pending] {
+    [${PENDING_ATTR}]:not([${DONE_ATTR}="${DONE_VALUE}"]) {
       opacity: 0.55;
       animation: llmt-pulse 1.2s ease-in-out infinite alternate;
     }
@@ -17,11 +19,11 @@ export function ensureStyles(): void {
 
 export function markPending(el: Element): void {
   ensureStyles()
-  el.setAttribute('data-llmt-pending', '')
+  el.setAttribute(PENDING_ATTR, '')
 }
 
 export function clearPending(el: Element): void {
-  el.removeAttribute('data-llmt-pending')
+  el.removeAttribute(PENDING_ATTR)
 }
 
 export function showOfflineToast(onRetry: () => void): void {
