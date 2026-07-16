@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeBrowser } from 'wxt/testing'
 import { DEFAULT_ENDPOINT, getSettings, saveSettings } from '../src/lib/settings'
+import { DEFAULT_PROMPT_TEMPLATE } from '../src/lib/prompt'
 
 beforeEach(() => {
   fakeBrowser.reset()
@@ -55,11 +56,11 @@ describe('settings apiKey', () => {
   })
 })
 
-describe('settings customPrompt', () => {
-  it('defaults customPrompt to empty and persists it', async () => {
-    expect((await getSettings()).customPrompt).toBe('')
-    await saveSettings({ customPrompt: 'Formal tone.' })
-    expect((await getSettings()).customPrompt).toBe('Formal tone.')
+describe('settings promptTemplate', () => {
+  it('defaults promptTemplate to the shipped default and persists overrides', async () => {
+    expect((await getSettings()).promptTemplate).toBe(DEFAULT_PROMPT_TEMPLATE)
+    await saveSettings({ promptTemplate: 'custom {{targetLang}} {{texts}}' })
+    expect((await getSettings()).promptTemplate).toBe('custom {{targetLang}} {{texts}}')
   })
 })
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { popupViewModel } from '../src/lib/popupViewModel'
 import type { PageStatus, PingResult } from '../src/lib/messages'
 import type { Settings } from '../src/lib/settings'
+import { DEFAULT_PROMPT_TEMPLATE } from '../src/lib/prompt'
 
 const settings = (over: Partial<Settings> = {}): Settings => ({
   endpoint: 'http://localhost:11434',
@@ -11,7 +12,7 @@ const settings = (over: Partial<Settings> = {}): Settings => ({
   sourceLang: '',
   maxSegments: 10,
   maxChars: 1500,
-  customPrompt: '',
+  promptTemplate: DEFAULT_PROMPT_TEMPLATE,
   ...over,
 })
 

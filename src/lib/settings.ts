@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser'
+import { DEFAULT_PROMPT_TEMPLATE } from './prompt'
 
 export const DEFAULT_ENDPOINT = 'http://localhost:11434'
 const STORAGE_KEY = 'settings'
@@ -11,7 +12,7 @@ export interface Settings {
   sourceLang: string
   maxSegments: number
   maxChars: number
-  customPrompt: string
+  promptTemplate: string
 }
 
 function defaultTargetLang(): string {
@@ -32,7 +33,7 @@ function defaults(): Settings {
     sourceLang: '',
     maxSegments: 10,
     maxChars: 1500,
-    customPrompt: '',
+    promptTemplate: DEFAULT_PROMPT_TEMPLATE,
   }
 }
 
