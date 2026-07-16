@@ -47,7 +47,8 @@ describe('chatBatch', () => {
     // OpenAI/Ollama/LM Studio/hosted. The prompt + parseResponse + corrective retry
     // enforce the JSON array instead.
     expect(sent.response_format).toBeUndefined()
-    expect(sent.messages).toHaveLength(2)
+    expect(sent.messages).toHaveLength(1) // Hy-MT2 single-turn prompt: one user message, no system
+    expect(sent.messages[0].role).toBe('user')
   })
 
   it('sends Authorization: Bearer when an apiKey is given', async () => {

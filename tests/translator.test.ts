@@ -17,11 +17,18 @@ const settings: Settings = {
   customPrompt: '',
 }
 
-/** chat stub: maps a JSON user message through fn, returns Ollama-shaped content */
+/** Extract the source-text array from Hy-MT2's single-message prompt (### Source Data section). */
+const parseTexts = (messages: { content: string }[]): string[] => {
+  const c = messages[messages.length - 1].content
+  const marker = '### Source Data\n'
+  return JSON.parse(c.slice(c.indexOf(marker) + marker.length)) as string[]
+}
+
+/** chat stub: maps the single-message prompt's source array through fn, returns Ollama-shaped content */
 const chatFromFn = (fn: (texts: string[], corrective: boolean) => string) =>
   vi.fn(async (_e: string, _m: string, messages: { role: string; content: string }[]) => {
-    const texts = JSON.parse(messages[1].content) as string[]
-    const corrective = messages[0].content.includes('previous answer was invalid')
+    const texts = parseTexts(messages)
+    const corrective = messages[messages.length - 1].content.includes('previous answer was invalid')
     return { ok: true as const, content: fn(texts, corrective) }
   })
 
@@ -130,7 +137,7 @@ describe('translateSegments', () => {
       peak = Math.max(peak, inFlight)
       await new Promise((r) => setTimeout(r, 20))
       inFlight--
-      const texts = JSON.parse(messages[1].content) as string[]
+      const texts = parseTexts(messages)
       return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
     })
     // 30 segments with maxSegments 10 → 3 batches issued concurrently inside translateSegments
@@ -147,7 +154,7 @@ describe('translateSegments', () => {
       peak = Math.max(peak, inFlight)
       await new Promise((r) => setTimeout(r, 20))
       inFlight--
-      const texts = JSON.parse(messages[1].content) as string[]
+      const texts = parseTexts(messages)
       return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
     })
     const batchOf = (base: number) =>
@@ -162,7 +169,7 @@ describe('translateSegments', () => {
 
   it('passes settings.apiKey to chat as the 4th argument', async () => {
     const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
-      const texts = JSON.parse(messages[1].content) as string[]
+      const texts = parseTexts(messages)
       return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
     })
     const keyed: Settings = { ...settings, apiKey: 'sk-abc' }
@@ -172,8 +179,7 @@ describe('translateSegments', () => {
 
   it('prepends settings.customPrompt to the user message', async () => {
     const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
-      const raw = messages[1].content
-      const texts = JSON.parse(raw.slice(raw.indexOf('['))) as string[]
+      const texts = parseTexts(messages)
       return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
     })
     const custom: Settings = { ...settings, customPrompt: 'Formal tone.' }
@@ -182,13 +188,15 @@ describe('translateSegments', () => {
       { settings: custom, cache: new TranslationCache(10), chat },
     )
     expect(results[0].translated).toBe('ES:hi')
-    expect((chat.mock.calls[0][2] as { content: string }[])[1].content).toBe('Formal tone.\n\n["hi"]')
+    const sent = (chat.mock.calls[0][2] as { role: string; content: string }[])
+    expect(sent).toHaveLength(1)
+    expect(sent[0].content).toContain('**Additional Instruction:** Formal tone.')
+    expect(sent[0].content).toContain('["hi"]')
   })
 
   it('does not serve cache entries across different custom prompts', async () => {
     const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
-      const raw = messages[1].content
-      const texts = JSON.parse(raw.slice(raw.indexOf('['))) as string[]
+      const texts = parseTexts(messages)
       return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
     })
     const cache = new TranslationCache(10)
@@ -202,8 +210,7 @@ describe('translateSegments', () => {
 
   it('does not serve cache entries written under a non-empty prompt to other prompts', async () => {
     const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
-      const raw = messages[1].content
-      const texts = JSON.parse(raw.slice(raw.indexOf('['))) as string[]
+      const texts = parseTexts(messages)
       return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
     })
     const cache = new TranslationCache(10)
@@ -215,9 +222,9 @@ describe('translateSegments', () => {
     expect(chat).toHaveBeenCalledTimes(2) // entry written under 'Formal tone.' must not serve ''
   })
 
-  it('passes settings.sourceLang to buildMessages (system prompt pins direction)', async () => {
+  it('passes settings.sourceLang to buildMessages (prompt pins direction)', async () => {
     const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
-      const texts = JSON.parse(messages[1].content) as string[]
+      const texts = parseTexts(messages)
       return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
     })
     await translateSegments(
@@ -225,13 +232,13 @@ describe('translateSegments', () => {
       { settings: { ...settings, sourceLang: 'ja' }, cache: new TranslationCache(10), chat },
     )
     expect((chat.mock.calls[0][2] as { content: string }[])[0].content).toContain(
-      'Translate each input string from Japanese into Spanish.',
+      'Translate each string from Japanese into Spanish.',
     )
   })
 
   it('does not serve cache entries across different source languages', async () => {
     const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
-      const texts = JSON.parse(messages[1].content) as string[]
+      const texts = parseTexts(messages)
       return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
     })
     const cache = new TranslationCache(10)

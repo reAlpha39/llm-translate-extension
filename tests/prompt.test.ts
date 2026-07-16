@@ -15,61 +15,82 @@ describe('languageName', () => {
 })
 
 describe('buildMessages', () => {
-  it('builds system + user messages with target language and segment array', () => {
-    const [sys, user] = buildMessages(['Hello [[1]]world[[/1]]', 'Bye'], 'es')
-    expect(sys.role).toBe('system')
-    expect(sys.content).toContain('Spanish')
-    expect(sys.content).toContain('[[')
-    expect(sys.content.toLowerCase()).toContain('json')
-    expect(user.role).toBe('user')
-    expect(JSON.parse(user.content)).toEqual(['Hello [[1]]world[[/1]]', 'Bye'])
+  it('emits a single user message with no system prompt (Hy-MT2 single-turn style)', () => {
+    const msgs = buildMessages(['Hello [[1]]world[[/1]]', 'Bye'], 'es')
+    expect(msgs).toHaveLength(1)
+    expect(msgs[0].role).toBe('user')
+    expect(msgs.some((m) => m.role === 'system')).toBe(false)
   })
 
-  it('adds a corrective note when retrying', () => {
-    const [sys] = buildMessages(['x'], 'es', true)
-    expect(sys.content).toContain('previous answer was invalid')
+  it('puts the JSON array in the ### Source Data section', () => {
+    const [msg] = buildMessages(['Hello [[1]]world[[/1]]', 'Bye'], 'es')
+    expect(msg.content).toContain('Spanish')
+    expect(msg.content).toContain('[[')
+    expect(msg.content.toLowerCase()).toContain('json')
+    const marker = '### Source Data\n'
+    const idx = msg.content.indexOf(marker)
+    expect(idx).toBeGreaterThan(-1)
+    expect(JSON.parse(msg.content.slice(idx + marker.length))).toEqual(['Hello [[1]]world[[/1]]', 'Bye'])
+  })
+
+  it('uses the Hy-MT2 instruction structure (Task / Strict Rules / Source Data)', () => {
+    const [msg] = buildMessages(['Hi'], 'es')
+    expect(msg.content).toContain('### Task')
+    expect(msg.content).toContain('### Strict Rules')
+    expect(msg.content).toContain('### Source Data')
+    expect(msg.content).toContain('**Output Format:**')
+    expect(msg.content).toContain('**Delimiter Preservation:**')
+    expect(msg.content).toContain('**Selective Translation:**')
+  })
+
+  it('adds a corrective retry rule when retrying', () => {
+    expect(buildMessages(['x'], 'es', true)[0].content).toContain('previous answer was invalid')
     expect(buildMessages(['x'], 'es')[0].content).not.toContain('previous answer was invalid')
   })
 
-  it('prepends a custom prompt before the JSON array in the user message', () => {
-    const [sys, user] = buildMessages(['Hi'], 'es', false, 'Formal tone.')
-    expect(user.content).toBe('Formal tone.\n\n["Hi"]')
-    expect(sys.content).toBe(buildMessages(['Hi'], 'es')[0].content) // system prompt untouched
+  it('folds a custom prompt into the rules as an Additional Instruction', () => {
+    const [msg] = buildMessages(['Hi'], 'es', false, 'Formal tone.')
+    expect(msg.content).toContain('**Additional Instruction:** Formal tone.')
+    expect(msg.content).toContain('["Hi"]') // source payload still intact
   })
 
   it('trims the custom prompt and ignores empty or whitespace-only values', () => {
-    expect(buildMessages(['Hi'], 'es', false, '  Formal tone.  ')[1].content).toBe('Formal tone.\n\n["Hi"]')
-    expect(buildMessages(['Hi'], 'es', false, '')[1]).toEqual(buildMessages(['Hi'], 'es')[1])
-    expect(buildMessages(['Hi'], 'es', false, '   ')[1]).toEqual(buildMessages(['Hi'], 'es')[1])
+    expect(buildMessages(['Hi'], 'es', false, '  Formal tone.  ')[0].content).toContain(
+      '**Additional Instruction:** Formal tone.',
+    )
+    expect(buildMessages(['Hi'], 'es', false, '')[0]).toEqual(buildMessages(['Hi'], 'es')[0])
+    expect(buildMessages(['Hi'], 'es', false, '   ')[0]).toEqual(buildMessages(['Hi'], 'es')[0])
   })
 
-  it('keeps the custom prompt on corrective retries', () => {
-    const [sys, user] = buildMessages(['x'], 'es', true, 'Formal tone.')
-    expect(sys.content).toContain('previous answer was invalid')
-    expect(user.content).toBe('Formal tone.\n\n["x"]')
+  it('keeps both the custom prompt and corrective rule on retries', () => {
+    const [msg] = buildMessages(['x'], 'es', true, 'Formal tone.')
+    expect(msg.content).toContain('**Additional Instruction:** Formal tone.')
+    expect(msg.content).toContain('previous answer was invalid')
   })
 
   it('pins direction when sourceLang is set', () => {
-    const [sys] = buildMessages(['Hi'], 'en', false, '', 'ja')
-    expect(sys.content).toContain('Translate each input string from Japanese into English.')
-    expect(sys.content).toContain('Every output string must be in English — never reply in Japanese.')
-    expect(sys.content).not.toContain('Auto-detect')
+    const [msg] = buildMessages(['Hi'], 'en', false, '', 'ja')
+    expect(msg.content).toContain('Translate each string from Japanese into English.')
+    expect(msg.content).toContain('Every output string must be in English — never reply in Japanese')
+    expect(msg.content).toContain('never mix languages within a string')
+    expect(msg.content).not.toContain('Auto-detect')
   })
 
   it('keeps auto-detect wording when sourceLang is empty, whitespace, or omitted', () => {
     expect(buildMessages(['Hi'], 'en')[0].content).toContain(
-      'Auto-detect the source language and translate each input string into English.',
+      'Auto-detect the source language and translate each string into English.',
     )
     expect(buildMessages(['Hi'], 'en', false, '', '')[0]).toEqual(buildMessages(['Hi'], 'en')[0])
     expect(buildMessages(['Hi'], 'en', false, '', '   ')[0]).toEqual(buildMessages(['Hi'], 'en')[0])
   })
 
-  it('keeps the JSON contract, token rules, corrective note, and custom prompt with sourceLang set', () => {
-    const [sys, user] = buildMessages(['x'], 'en', true, 'Formal tone.', 'ja')
-    expect(sys.content.toLowerCase()).toContain('json')
-    expect(sys.content).toContain('[[')
-    expect(sys.content).toContain('previous answer was invalid')
-    expect(user.content).toBe('Formal tone.\n\n["x"]')
+  it('keeps the JSON contract, token rules, corrective, and custom prompt with sourceLang set', () => {
+    const [msg] = buildMessages(['x'], 'en', true, 'Formal tone.', 'ja')
+    expect(msg.content.toLowerCase()).toContain('json')
+    expect(msg.content).toContain('[[')
+    expect(msg.content).toContain('previous answer was invalid')
+    expect(msg.content).toContain('**Additional Instruction:** Formal tone.')
+    expect(msg.content).toContain('["x"]')
   })
 })
 
