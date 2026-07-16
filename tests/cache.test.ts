@@ -20,7 +20,7 @@ describe('cacheKey', () => {
     expect(await cacheKey('ab', 'c', 'x')).not.toBe(await cacheKey('a', 'bc', 'x'))
   })
 
-  it('differs by custom prompt and is deterministic for equal prompts', async () => {
+  it('differs by prompt template and is deterministic for equal templates', async () => {
     const base = await cacheKey('m', 'es', 'hello')
     expect(await cacheKey('m', 'es', 'hello', 'Formal tone.')).not.toBe(base)
     expect(await cacheKey('m', 'es', 'hello', 'Formal tone.')).toBe(
@@ -28,7 +28,7 @@ describe('cacheKey', () => {
     )
   })
 
-  it('custom prompt separator prevents boundary collisions', async () => {
+  it('prompt template separator prevents boundary collisions', async () => {
     expect(await cacheKey('m', 'es', 'xy', '')).not.toBe(await cacheKey('m', 'es', 'x', 'y'))
   })
 
