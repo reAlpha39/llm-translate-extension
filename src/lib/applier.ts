@@ -11,10 +11,19 @@ export interface SegmentRecord {
   originalChildren: Node[]
   state: SegmentState
   translated?: string
+  reapplyCount?: number
+  reapplyWindowStart?: number
 }
 
 /** Strip placeholder tokens ([[n]] / [[/n]]) to compare against a block's plain textContent. */
 const stripTokens = (encoded: string): string => encoded.replace(/\[\[\/?\d+\]\]/gu, '')
+
+// Circuit breaker for reconcile(): if a surface re-stamps a block faster than we can
+// reapply (an unanticipated tug-of-war), stop reapplying it rather than spinning — the
+// failure class behind the reverted re-translate loop. Occasional re-stamps (seconds
+// apart) never trip this; only a tight loop does.
+const REAPPLY_WINDOW_MS = 1000
+const REAPPLY_MAX_PER_WINDOW = 10
 
 export class SegmentRegistry {
   private records = new Map<number, SegmentRecord>()
@@ -84,6 +93,16 @@ export class SegmentRegistry {
     const source = stripTokens(record.text)
     const rest = cur.startsWith(translated) ? cur.slice(translated.length) : cur
     if (cur === source || rest === source) {
+      const now = Date.now()
+      if (record.reapplyWindowStart === undefined || now - record.reapplyWindowStart > REAPPLY_WINDOW_MS) {
+        record.reapplyWindowStart = now
+        record.reapplyCount = 0
+      }
+      record.reapplyCount = (record.reapplyCount ?? 0) + 1
+      if (record.reapplyCount > REAPPLY_MAX_PER_WINDOW) {
+        console.debug('[llmt] restamp reapply rate exceeded; leaving block', record.id)
+        return 'left'
+      }
       record.block.replaceChildren(...decodeToNodes(record.translated, record.slots))
       record.block.setAttribute('data-llmt', 'done')
       return 'reapplied'

@@ -214,4 +214,19 @@ describe('reconcile (reapply-only)', () => {
   it("returns 'stable' for a block the registry never collected", () => {
     expect(registry.reconcile(document.createElement('div'))).toBe('stable')
   })
+
+  it('stops reapplying (circuit breaker) if a surface re-stamps in a tight loop', () => {
+    const [title] = registry.collect(document.body)
+    registry.apply(title.id, 'Título')
+    const h1 = document.querySelector('h1')!
+    const outcomes: string[] = []
+    for (let i = 0; i < 12; i++) {
+      // simulate a hostile surface that re-stamps translation+source every tick
+      h1.replaceChildren(document.createTextNode('Título'), document.createTextNode('Title'))
+      outcomes.push(registry.reconcile(h1) as string)
+    }
+    // reapplies for a bounded burst, then gives up instead of spinning forever
+    expect(outcomes.slice(0, 10).every((o) => o === 'reapplied')).toBe(true)
+    expect(outcomes[10]).toBe('left')
+  })
 })
