@@ -49,6 +49,19 @@ describe('apply', () => {
     expect(document.querySelectorAll('p')[0].textContent).toBe('click here now')
   })
 
+  it('collapses a digit-less [[…]] artifact to single brackets instead of skipping', () => {
+    const [title] = registry.collect(document.body)
+    expect(registry.apply(title.id, 'Título [[Sección]]')).toBe(true)
+    expect(document.querySelector('h1')?.textContent).toBe('Título [Sección]')
+  })
+
+  it('recovers a segment carrying a spurious numbered token (was dropped before the guard)', () => {
+    const [, linkRec] = registry.collect(document.body)
+    // real [[1]] kept, foreign [[2]] (transliterated 【2】) collapsed to [2]
+    expect(registry.apply(linkRec.id, '[[1]]aquí[[/1]] [[2]]extra[[/2]]')).toBe(true)
+    expect(document.querySelectorAll('p')[0].innerHTML).toBe('<a href="/x">aquí</a> [2]extra[/2]')
+  })
+
   it('ignores unknown or already-applied ids', () => {
     const [title] = registry.collect(document.body)
     registry.apply(title.id, 'Título')

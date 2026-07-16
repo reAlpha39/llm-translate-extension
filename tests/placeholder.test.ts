@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { decodeToNodes, encodeBlock, extractTokens, validateTokens } from '../src/lib/placeholder'
+import {
+  decodeToNodes,
+  encodeBlock,
+  extractTokens,
+  sanitizeForeignBrackets,
+  validateTokens,
+} from '../src/lib/placeholder'
 
 function block(html: string): Element {
   const p = document.createElement('p')
@@ -120,5 +126,48 @@ describe('decodeToNodes', () => {
 describe('extractTokens', () => {
   it('extracts tokens in order', () => {
     expect(extractTokens('[[1]]a[[2]]b[[/2]][[/1]]')).toEqual(['[[1]]', '[[2]]', '[[/2]]', '[[/1]]'])
+  })
+})
+
+describe('sanitizeForeignBrackets', () => {
+  it('returns text unchanged when it has no doubled brackets', () => {
+    expect(sanitizeForeignBrackets('click [[1]]here[[/1]]', 'haz clic aquí')).toBe('haz clic aquí')
+  })
+
+  it('collapses a digit-less [[…]] artifact (【】→[[ ]]) to single brackets', () => {
+    // Observed: 誠也の部屋【…攻略】 -> "Seiya's Room [[After School Guide]]"
+    expect(sanitizeForeignBrackets("Seiya's Room", "Seiya's Room [[After School Guide]]")).toBe(
+      "Seiya's Room [After School Guide]",
+    )
+  })
+
+  it('collapses a spurious numbered token absent from the original', () => {
+    expect(sanitizeForeignBrackets('plain source', 'text [[2]]x[[/2]]')).toBe('text [2]x[/2]')
+  })
+
+  it('preserves valid tokens that appear in the original', () => {
+    expect(sanitizeForeignBrackets('click [[1]]here[[/1]]', '[[1]]aquí[[/1]] haz clic')).toBe(
+      '[[1]]aquí[[/1]] haz clic',
+    )
+  })
+
+  it('preserves valid tokens while collapsing foreign ones in the same string', () => {
+    expect(sanitizeForeignBrackets('x [[1]]a[[/1]]', '[[1]]b[[/1]] [[2]]c[[/2]]')).toBe(
+      '[[1]]b[[/1]] [2]c[/2]',
+    )
+  })
+
+  it('lets a segment with a spurious token pass validation after sanitizing (was dropped before)', () => {
+    const orig = 'x [[1]]a[[/1]]'
+    const raw = '[[1]]b[[/1]] [[2]]c[[/2]]'
+    expect(validateTokens(orig, raw)).toBe(false) // spurious [[2]] would drop the segment
+    expect(validateTokens(orig, sanitizeForeignBrackets(orig, raw))).toBe(true)
+  })
+
+  it('still fails validation when a real token is genuinely lost (does not mask corruption)', () => {
+    const orig = 'x [[1]]a[[/1]]'
+    // model renumbered the real open to [[9]]: foreign, collapsed away -> open missing
+    const cleaned = sanitizeForeignBrackets(orig, '[[9]]b[[/1]]')
+    expect(validateTokens(orig, cleaned)).toBe(false)
   })
 })

@@ -38,6 +38,31 @@ export function extractTokens(text: string): string[] {
   return [...text.matchAll(TOKEN_RE)].map((m) => m[0])
 }
 
+// Some models (hy-mt2-1.8b) transliterate source brackets like 【…】 into [[…]], e.g.
+// 誠也の部屋【…攻略】 -> "Seiya's Room [[After School Guide]]". A digit-less [[…]] renders as
+// ugly literal brackets; a spurious NUMBERED [[2]] would make the token set differ from the
+// original and drop the whole segment in validateTokens. Collapse any [[/]] run that is NOT a
+// token present in the original down to single brackets, leaving genuine tokens untouched.
+const MASK_OPEN = ''
+const MASK_CLOSE = ''
+
+export function sanitizeForeignBrackets(original: string, translated: string): string {
+  if (!translated.includes('[[') && !translated.includes(']]')) return translated
+  const valid = new Set(extractTokens(original))
+  const masks: string[] = []
+  // Protect real tokens (present in the original); foreign numbered tokens fall through to collapse.
+  const masked = translated.replace(TOKEN_RE, (tok) => {
+    if (!valid.has(tok)) return tok
+    masks.push(tok)
+    return `${MASK_OPEN}${masks.length - 1}${MASK_CLOSE}`
+  })
+  const collapsed = masked.replace(/\[{2,}/gu, '[').replace(/\]{2,}/gu, ']')
+  return collapsed.replace(
+    new RegExp(`${MASK_OPEN}(\\d+)${MASK_CLOSE}`, 'gu'),
+    (_, i) => masks[Number(i)],
+  )
+}
+
 export function validateTokens(original: string, translated: string): boolean {
   const canonical = (tokens: string[]) => [...tokens].sort().join('|')
   if (canonical(extractTokens(original)) !== canonical(extractTokens(translated))) return false

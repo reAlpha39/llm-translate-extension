@@ -1,4 +1,4 @@
-import { decodeToNodes, encodeBlock, validateTokens } from './placeholder'
+import { decodeToNodes, encodeBlock, sanitizeForeignBrackets, validateTokens } from './placeholder'
 import { findBlocks } from './segmenter'
 
 export type SegmentState = 'pending' | 'done' | 'skipped'
@@ -40,12 +40,15 @@ export class SegmentRegistry {
   apply(id: number, translated: string | null): boolean {
     const record = this.records.get(id)
     if (!record || record.state !== 'pending') return false
-    if (translated === null || !validateTokens(record.text, translated)) {
+    // Collapse foreign [[…]] the model transliterated from source brackets (e.g. 【】) before
+    // validating, so a stray bracket does not drop an otherwise-good translation.
+    const clean = translated === null ? null : sanitizeForeignBrackets(record.text, translated)
+    if (clean === null || !validateTokens(record.text, clean)) {
       record.state = 'skipped'
       console.debug('[llmt] segment kept original (skipped)', id)
       return false
     }
-    record.block.replaceChildren(...decodeToNodes(translated, record.slots))
+    record.block.replaceChildren(...decodeToNodes(clean, record.slots))
     record.block.setAttribute('data-llmt', 'done')
     record.state = 'done'
     return true
