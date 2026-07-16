@@ -51,7 +51,7 @@ export async function translateSegments(
   const misses: SegmentPayload[] = []
   for (const seg of segments) {
     const hit = await cache.get(
-      await cacheKey(model, settings.targetLang, seg.text, settings.customPrompt, settings.sourceLang),
+      await cacheKey(model, settings.targetLang, seg.text, settings.promptTemplate, settings.sourceLang),
     )
     if (hit !== undefined) results.set(seg.id, hit)
     else misses.push(seg)
@@ -67,7 +67,7 @@ export async function translateSegments(
       deps.chat(
         settings.endpoint,
         model,
-        buildMessages(texts, settings.targetLang, corrective, settings.customPrompt, settings.sourceLang),
+        buildMessages(texts, settings.targetLang, settings.promptTemplate, corrective, settings.sourceLang),
         settings.apiKey,
       ),
     )
@@ -91,7 +91,7 @@ export async function translateSegments(
         if (validateTokens(seg.text, parsed[i])) {
           results.set(seg.id, parsed[i])
           await cache.set(
-            await cacheKey(model, settings.targetLang, seg.text, settings.customPrompt, settings.sourceLang),
+            await cacheKey(model, settings.targetLang, seg.text, settings.promptTemplate, settings.sourceLang),
             parsed[i],
           )
         } else {
