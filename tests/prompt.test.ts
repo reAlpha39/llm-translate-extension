@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildMessages,
+  CONTEXT_PROMPT_TEMPLATE,
   DEFAULT_PROMPT_TEMPLATE,
   languageName,
   parseResponse,
   renderPrompt,
   validatePromptTemplate,
 } from '../src/lib/prompt'
+
+const CONTEXT_CUE =
+  'The background above is context only. Do not translate it or include it in the output.'
 
 describe('languageName', () => {
   it('maps codes to English names', () => {
@@ -46,6 +50,54 @@ describe('renderPrompt', () => {
     expect(renderPrompt('{{targetLang}} {{texts}}', { ...base, texts: ['{{targetLang}}'] })).toBe(
       'Spanish ["{{targetLang}}"]',
     )
+  })
+})
+
+describe('renderPrompt {{context}} (Hy-MT2 Structured Data 2)', () => {
+  const base = { targetLang: 'es', sourceLang: '', texts: [] as string[], corrective: false }
+
+  it('renders {{context}} as empty when context is absent or whitespace', () => {
+    expect(renderPrompt('{{context}}X', base)).toBe('X')
+    expect(renderPrompt('{{context}}X', { ...base, context: '   ' })).toBe('X')
+  })
+
+  it('renders a native [Background Information] block with a reference-only cue', () => {
+    expect(renderPrompt('{{context}}### Task', { ...base, context: 'A: hi\nB: yo' })).toBe(
+      `[Background Information]\nA: hi\nB: yo\n\n${CONTEXT_CUE}\n\n### Task`,
+    )
+  })
+
+  it('ignores context when the template has no {{context}} token', () => {
+    expect(renderPrompt('into {{targetLang}}', { ...base, context: 'unused' })).toBe('into Spanish')
+  })
+
+  it('still substitutes {{texts}} last relative to the context block', () => {
+    expect(renderPrompt('{{context}}{{texts}}', { ...base, texts: ['x'], context: 'c' })).toBe(
+      `[Background Information]\nc\n\n${CONTEXT_CUE}\n\n["x"]`,
+    )
+  })
+})
+
+describe('CONTEXT_PROMPT_TEMPLATE (SD2 A/B candidate)', () => {
+  it('is the default template with a leading {{context}} token', () => {
+    expect(CONTEXT_PROMPT_TEMPLATE).toBe(`{{context}}${DEFAULT_PROMPT_TEMPLATE}`)
+  })
+
+  it('passes template validation', () => {
+    expect(validatePromptTemplate(CONTEXT_PROMPT_TEMPLATE)).toEqual({ ok: true })
+  })
+
+  it('renders identically to the default when no context is supplied', () => {
+    const withDefault = buildMessages(['Hi [[1]]there[[/1]]'], 'es', DEFAULT_PROMPT_TEMPLATE)[0].content
+    const withContext = buildMessages(['Hi [[1]]there[[/1]]'], 'es', CONTEXT_PROMPT_TEMPLATE)[0].content
+    expect(withContext).toBe(withDefault)
+  })
+
+  it('injects the background block ahead of ### Task when context is provided', () => {
+    const [msg] = buildMessages(['Hi'], 'en', CONTEXT_PROMPT_TEMPLATE, false, 'ja', 'prev turn: おはよう')
+    expect(msg.content.startsWith('[Background Information]\nprev turn: おはよう')).toBe(true)
+    expect(msg.content.indexOf('[Background Information]')).toBeLessThan(msg.content.indexOf('### Task'))
+    expect(msg.content).toContain('Translate from Japanese into English.')
   })
 })
 
@@ -136,5 +188,27 @@ describe('parseResponse', () => {
   })
   it('rejects objects with multiple keys', () => {
     expect(parseResponse('{"a":["x"],"b":["y"]}', 1)).toBeNull()
+  })
+})
+
+describe('parseResponse quote-drop salvage (1.8b single-string malform)', () => {
+  it('recovers a single string whose closing quote was dropped', () => {
+    expect(parseResponse('["log in again.]', 1)).toEqual(['log in again.'])
+  })
+  it('recovers even with trailing whitespace before the bracket', () => {
+    expect(parseResponse('["Save changes  ]', 1)).toEqual(['Save changes'])
+  })
+  it('leaves well-formed single arrays untouched', () => {
+    expect(parseResponse('["Save"]', 1)).toEqual(['Save'])
+  })
+  it('never salvages when more than one string is expected', () => {
+    expect(parseResponse('["a.]', 2)).toBeNull()
+  })
+  it('does not salvage empty content', () => {
+    expect(parseResponse('["]', 1)).toBeNull()
+  })
+  it('does not salvage non-array garbage', () => {
+    expect(parseResponse('I cannot do that.', 1)).toBeNull()
+    expect(parseResponse('log in again.', 1)).toBeNull()
   })
 })

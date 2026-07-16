@@ -31,11 +31,29 @@ Translate the user-facing text in the following JSON array into {{targetLang}}.
 ### Source Data
 {{texts}}`
 
+// Hy-MT2 "Structured Data 2" template (Table 1): prior conversation turns / page context are
+// fed as a [Background Information] block ahead of the task — the native way the model was
+// trained to use context. CONTEXT_PROMPT_TEMPLATE is DEFAULT_PROMPT_TEMPLATE with a leading
+// {{context}} token; with empty context it renders byte-identical to the default.
+export const CONTEXT_PROMPT_TEMPLATE = `{{context}}${DEFAULT_PROMPT_TEMPLATE}`
+
+// The cue keeps the background reference-only so it never leaks into the JSON array (which
+// would break the length/order contract enforced by parseResponse).
+const CONTEXT_CUE =
+  'The background above is context only. Do not translate it or include it in the output.'
+
+function renderContext(context: string): string {
+  const c = context.trim()
+  if (!c) return ''
+  return `[Background Information]\n${c}\n\n${CONTEXT_CUE}\n\n`
+}
+
 export interface RenderVars {
   targetLang: string
   sourceLang: string
   texts: string[]
   corrective: boolean
+  context?: string
 }
 
 export function renderPrompt(template: string, vars: RenderVars): string {
@@ -45,6 +63,7 @@ export function renderPrompt(template: string, vars: RenderVars): string {
   const content = template
     .replaceAll('{{targetLang}}', languageName(vars.targetLang))
     .replaceAll('{{sourceLang}}', sourceName)
+    .replaceAll('{{context}}', renderContext(vars.context ?? ''))
     .replaceAll('{{texts}}', JSON.stringify(vars.texts))
   return vars.corrective ? `${content}\n\n### Retry\n${CORRECTIVE_NOTE}` : content
 }
@@ -69,8 +88,31 @@ export function buildMessages(
   template: string,
   corrective = false,
   sourceLang = '',
+  context = '',
 ): ChatMessage[] {
-  return [{ role: 'user', content: renderPrompt(template, { targetLang, sourceLang, texts, corrective }) }]
+  return [
+    { role: 'user', content: renderPrompt(template, { targetLang, sourceLang, texts, corrective, context }) },
+  ]
+}
+
+// hy-mt2-1.8b intermittently drops the closing quote on a single short string, emitting
+// `["log in again.]` instead of `["log in again."]`. The translation itself is correct — only
+// the JSON is malformed — so recover it by re-inserting the quote and re-parsing (real JSON
+// parsing handles escapes and rejects genuinely-broken output). Narrow on purpose: single string
+// only; a multi-element malform is too ambiguous to repair safely.
+function salvageSingleQuoteDrop(raw: string): string[] | null {
+  const s = raw.trim()
+  if (!s.startsWith('["') || !s.endsWith(']') || s.endsWith('"]')) return null
+  const repaired = `${s.slice(0, -1).replace(/\s*$/, '')}"]`
+  try {
+    const p: unknown = JSON.parse(repaired)
+    if (Array.isArray(p) && p.length === 1 && typeof p[0] === 'string' && p[0].trim().length > 0) {
+      return p as string[]
+    }
+  } catch {
+    return null
+  }
+  return null
 }
 
 export function parseResponse(raw: string, expectedLength: number): string[] | null {
@@ -78,7 +120,7 @@ export function parseResponse(raw: string, expectedLength: number): string[] | n
   try {
     parsed = JSON.parse(raw)
   } catch {
-    return null
+    return expectedLength === 1 ? salvageSingleQuoteDrop(raw) : null
   }
 
   let arr: unknown = parsed
