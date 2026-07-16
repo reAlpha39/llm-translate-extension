@@ -22,33 +22,11 @@ const settings: Settings = {
 const parseTexts = (messages: { content: string }[]): string[] => {
   const c = messages[messages.length - 1].content
   const marker = '### Source Data\n'
-  const markerIdx = c.indexOf(marker)
-  const afterMarker = c.slice(markerIdx + marker.length)
-
-  // Find where the JSON array ends (before any ### Retry section or end of string)
-  let closeIdx = -1
-  let depth = 0
-  let inString = false
-
-  for (let i = 0; i < afterMarker.length; i++) {
-    const ch = afterMarker[i]
-    const prev = i > 0 ? afterMarker[i - 1] : ''
-
-    if (ch === '"' && prev !== '\\') {
-      inString = !inString
-    } else if (!inString) {
-      if (ch === '[') depth++
-      else if (ch === ']') {
-        depth--
-        if (depth === 0) {
-          closeIdx = i
-          break
-        }
-      }
-    }
-  }
-
-  return JSON.parse(afterMarker.slice(0, closeIdx + 1)) as string[]
+  // renderPrompt emits the JSON payload as the single line after the marker
+  // (JSON.stringify never emits a raw newline); a corrective ### Retry block, if
+  // present, is appended after it — so the first line is always the payload.
+  const payloadLine = c.slice(c.indexOf(marker) + marker.length).split('\n')[0]
+  return JSON.parse(payloadLine) as string[]
 }
 
 /** chat stub: maps the single-message prompt's source array through fn, returns Ollama-shaped content */
