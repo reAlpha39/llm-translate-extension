@@ -16,6 +16,7 @@ export class TranslationSession {
   private intersection?: IntersectionObserver
   private mutation?: MutationObserver
   private emptyMarkGuard?: MutationObserver
+  private restampGuard?: MutationObserver
   private active = false
 
   async start(): Promise<void> {
@@ -84,6 +85,28 @@ export class TranslationSession {
           el.removeAttribute('is-empty')
         }
       }
+    })
+
+    // A translated block can be overwritten in place after apply(): YouTube's Polymer
+    // (yt-formatted-string) re-renders by APPENDING its source text node next to our
+    // translation, and the main `mutation` observer skips [data-llmt] subtrees so it
+    // never sees this. Watch each done block; reconcile() is REAPPLY-ONLY — it restores
+    // our stored translation when the block was clobbered by a re-stamp of the same
+    // source, and leaves anything else untouched. It never re-translates, so there is no
+    // loop (an earlier re-translate-on-change guard ran away on YouTube). Our own reapply
+    // does not re-trigger the framework — verified: YouTube does not re-render on external
+    // DOM writes, only on its own data changes.
+    this.restampGuard = new MutationObserver((mutations) => {
+      const dirty = new Set<Element>()
+      for (const m of mutations) {
+        const start =
+          m.target.nodeType === Node.ELEMENT_NODE
+            ? (m.target as Element)
+            : m.target.parentElement
+        const block = start?.closest('[data-llmt="done"]')
+        if (block) dirty.add(block)
+      }
+      for (const block of dirty) this.registry.reconcile(block)
     })
 
     this.enqueue(this.registry.collect(document.body))
@@ -178,7 +201,17 @@ export class TranslationSession {
         if (retryable.has(result.id)) continue
         const block = this.blocks.get(result.id)
         if (block) clearPending(block)
-        this.registry.apply(result.id, result.translated)
+        const applied = this.registry.apply(result.id, result.translated)
+        // Watch the block for a post-apply clobber (see restampGuard in start()). Only
+        // done blocks are observed; each is a single sentence, so the idle cost is
+        // negligible. reconcile() self-heals via reapply — nothing to do with the result.
+        if (applied && block) {
+          this.restampGuard?.observe(block, {
+            childList: true,
+            characterData: true,
+            subtree: true,
+          })
+        }
         // Done/skipped ids are never looked up through blocks/intersection again —
         // the registry keeps the record for revert(), so release tracking here to
         // keep both bounded on long-lived pages (e.g. a multi-hour live chat).
@@ -216,6 +249,7 @@ export class TranslationSession {
     this.intersection?.disconnect()
     this.mutation?.disconnect()
     this.emptyMarkGuard?.disconnect()
+    this.restampGuard?.disconnect()
     hideOfflineToast()
     for (const el of this.blocks.values()) clearPending(el)
     this.registry.revertAll()

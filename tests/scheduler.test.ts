@@ -23,8 +23,9 @@ class FakeObserver {
     FakeObserver.instances.push(this)
   }
   observed: unknown[] = []
+  observeOpts: unknown[] = []
   unobserved: unknown[] = []
-  observe(el: unknown) { this.observed.push(el) }
+  observe(el: unknown, opts?: unknown) { this.observed.push(el); this.observeOpts.push(opts) }
   unobserve(el: unknown) { this.unobserved.push(el) }
   disconnect() {}
   takeRecords() { return [] }
@@ -39,8 +40,13 @@ class FakeObserver {
  * most recent such observer so restart-in-a-test picks the fresh one.
  */
 const currentIO = (): FakeObserver => {
-  const ios = FakeObserver.instances.filter((o) =>
-    o.observed.some((el) => el instanceof Element && el !== document.body),
+  // Both the IntersectionObserver and the new restampGuard observe real block elements.
+  // Only the IntersectionObserver calls observe() with NO options; restampGuard always
+  // passes a MutationObserver options object — so require every observe call to be optionless.
+  const ios = FakeObserver.instances.filter(
+    (o) =>
+      o.observed.some((el) => el instanceof Element && el !== document.body) &&
+      o.observeOpts.every((opts) => opts === undefined),
   )
   return ios[ios.length - 1]
 }
@@ -364,5 +370,43 @@ describe('TranslationSession', () => {
     spacer.setAttribute('is-empty', '')
     await flushMacrotasks()
     expect(spacer.hasAttribute('is-empty')).toBe(true)
+  })
+
+  it('re-applies the translation when a framework appends its source after ours (real MutationObserver)', async () => {
+    ;(globalThis as any).MutationObserver = RealMutationObserver
+    document.body.innerHTML = '<h1>title one</h1>'
+    const session = new TranslationSession()
+    await session.start()
+    await scrollIntoView()
+    await flushMacrotasks()
+    const h1 = document.querySelector('h1')!
+    expect(h1.textContent).toBe('TITLE ONE')
+
+    // YouTube Polymer keeps our translated text node and APPENDS its source alongside it.
+    h1.append(document.createTextNode('title one'))
+    expect(h1.textContent).toBe('TITLE ONEtitle one')
+    await flushMacrotasks()
+
+    // restampGuard reapplied the stored translation — no double transform, no re-translate.
+    expect(h1.textContent).toBe('TITLE ONE')
+    expect(session.status().translated).toBe(1)
+  })
+
+  it('leaves genuinely new text alone — never clobbers or re-translates (real MutationObserver)', async () => {
+    ;(globalThis as any).MutationObserver = RealMutationObserver
+    document.body.innerHTML = '<h1>title one</h1>'
+    const session = new TranslationSession()
+    await session.start()
+    await scrollIntoView()
+    await flushMacrotasks()
+    const h1 = document.querySelector('h1')!
+    expect(h1.textContent).toBe('TITLE ONE')
+
+    // The expander swaps in genuinely different text: the guard must NOT clobber it with
+    // the stale translation, and must NOT re-translate (no loop).
+    h1.replaceChildren(document.createTextNode('a totally different expanded heading'))
+    await flushMacrotasks()
+    expect(h1.textContent).toBe('a totally different expanded heading')
+    expect(session.status().translated).toBe(1)
   })
 })
