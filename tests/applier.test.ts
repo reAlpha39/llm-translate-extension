@@ -230,3 +230,24 @@ describe('reconcile (reapply-only)', () => {
     expect(outcomes[10]).toBe('left')
   })
 })
+
+describe('apply / reconcile clear the pending shimmer marker', () => {
+  it('apply() removes data-llmt-pending when it marks a block done', () => {
+    const [title] = registry.collect(document.body)
+    const h1 = document.querySelector('h1')!
+    h1.setAttribute('data-llmt-pending', '') // block was shimmering while queued
+    expect(registry.apply(title.id, 'Título')).toBe(true)
+    expect(h1.getAttribute('data-llmt')).toBe('done')
+    expect(h1.hasAttribute('data-llmt-pending')).toBe(false)
+  })
+
+  it('reconcile() reapply removes a data-llmt-pending re-added after done', () => {
+    const [title] = registry.collect(document.body)
+    registry.apply(title.id, 'Título')
+    const h1 = document.querySelector('h1')!
+    h1.append(document.createTextNode('Title')) // framework re-stamped the source
+    h1.setAttribute('data-llmt-pending', '') // and a stray marker got re-added
+    expect(registry.reconcile(h1)).toBe('reapplied')
+    expect(h1.hasAttribute('data-llmt-pending')).toBe(false)
+  })
+})

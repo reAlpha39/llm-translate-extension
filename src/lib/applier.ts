@@ -1,5 +1,6 @@
 import { decodeToNodes, encodeBlock, sanitizeForeignBrackets, validateTokens } from './placeholder'
 import { findBlocks } from './segmenter'
+import { DONE_ATTR, DONE_VALUE, PENDING_ATTR } from './marks'
 
 export type SegmentState = 'pending' | 'done' | 'skipped'
 
@@ -65,7 +66,8 @@ export class SegmentRegistry {
     }
     record.translated = clean
     record.block.replaceChildren(...decodeToNodes(clean, record.slots))
-    record.block.setAttribute('data-llmt', 'done')
+    record.block.setAttribute(DONE_ATTR, DONE_VALUE)
+    record.block.removeAttribute(PENDING_ATTR) // done ⇒ never shimmers, atomic with marking done
     record.state = 'done'
     return true
   }
@@ -104,7 +106,8 @@ export class SegmentRegistry {
         return 'left'
       }
       record.block.replaceChildren(...decodeToNodes(record.translated, record.slots))
-      record.block.setAttribute('data-llmt', 'done')
+      record.block.setAttribute(DONE_ATTR, DONE_VALUE)
+      record.block.removeAttribute(PENDING_ATTR)
       return 'reapplied'
     }
     return 'left'
@@ -131,7 +134,7 @@ export class SegmentRegistry {
         record.block.replaceWith(...record.originalChildren)
       } else if (record.state === 'done') {
         record.block.replaceChildren(...record.originalChildren)
-        record.block.removeAttribute('data-llmt')
+        record.block.removeAttribute(DONE_ATTR)
       }
     }
     this.records = new Map()
