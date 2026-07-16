@@ -22,12 +22,30 @@ export function isSkippableText(text: string): boolean {
   return false
 }
 
+// A computed font-size of 0 means the text is a hidden image-replacement placeholder:
+// the visible glyphs come from a background-image, the text node itself never paints.
+// Translating it wastes LLM calls and produces text that shows in the DOM but not on
+// screen. Unknown/NaN (detached node, no defaultView) → treated as renderable, so we
+// never drop content on doubt. Deliberately NOT extended to display:none / visibility /
+// opacity: those toggle, and the scheduler does not re-collect on style change.
+function cannotRenderText(el: Element): boolean {
+  const view = el.ownerDocument.defaultView
+  if (!view) return false
+  return parseFloat(view.getComputedStyle(el).fontSize) === 0
+}
+
+// An element the segmenter must neither enter nor emit: statically skipped
+// (SKIP_SELECTOR) or non-rendering (font-size:0). Callers treat it as a run boundary.
+function isSkippedElement(el: Element): boolean {
+  return el.matches(SKIP_SELECTOR) || cannotRenderText(el)
+}
+
 function isInlineOnly(el: Element): boolean {
   return Array.from(el.childNodes).every((n) => {
     if (n.nodeType === Node.TEXT_NODE || n.nodeType === Node.COMMENT_NODE) return true
     if (n.nodeType !== Node.ELEMENT_NODE) return false
     const child = n as Element
-    if (child.matches(SKIP_SELECTOR)) return false
+    if (isSkippedElement(child)) return false
     return INLINE_TAGS.has(child.tagName.toLowerCase()) && isInlineOnly(child)
   })
 }
@@ -38,7 +56,7 @@ function isInlineNode(node: Node): boolean {
   const el = node as Element
   const tag = el.tagName.toLowerCase()
   if (tag === 'br') return false // a line break: separates loose segments
-  if (el.matches(SKIP_SELECTOR)) return false
+  if (isSkippedElement(el)) return false
   return INLINE_TAGS.has(tag) && isInlineOnly(el)
 }
 
@@ -65,7 +83,7 @@ function materializeRun(run: Node[], parent: Element): Element | null {
 export function findBlocks(root: Element): Element[] {
   const blocks: Element[] = []
   const visit = (el: Element): void => {
-    if (el.matches(SKIP_SELECTOR)) return
+    if (isSkippedElement(el)) return
     if (isInlineOnly(el)) {
       if (!isSkippableText(el.textContent ?? '')) blocks.push(el)
       return // never descend into an accepted block
@@ -85,7 +103,7 @@ export function findBlocks(root: Element): Element[] {
         continue
       }
       flush() // boundary: <br>, a skipped element, or a block child
-      if (node.nodeType === Node.ELEMENT_NODE && !(node as Element).matches(SKIP_SELECTOR)) {
+      if (node.nodeType === Node.ELEMENT_NODE && !isSkippedElement(node as Element)) {
         visit(node as Element)
       }
     }

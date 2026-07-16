@@ -130,6 +130,37 @@ describe('findBlocks', () => {
   })
 })
 
+describe('findBlocks — non-rendering text', () => {
+  it('skips text hidden by font-size:0 (CSS image-replacement), keeps visible sibling', () => {
+    const blocks = findBlocks(body('<p style="font-size:0">Hidden synopsis</p><p>Visible</p>'))
+    expect(blocks.map((b) => b.textContent)).toEqual(['Visible'])
+  })
+
+  it('emits no block when every text run is font-size:0 (the target-site story case)', () => {
+    const blocks = findBlocks(
+      body('<div><span style="font-size:0">a</span><span style="font-size:0">b</span></div>'),
+    )
+    expect(blocks).toEqual([])
+  })
+
+  it('drops font-size:0 children from a mixed run and keeps the rest', () => {
+    const blocks = findBlocks(
+      body('<div><span style="font-size:0">img-text</span><span>real text</span></div>'),
+    )
+    expect(blocks.map((b) => b.textContent)).toEqual(['real text'])
+  })
+
+  it('keeps opacity:0 text (scroll-reveal start state, animates to visible)', () => {
+    const blocks = findBlocks(body('<p style="opacity:0">Fades in on scroll</p>'))
+    expect(blocks.map((b) => b.textContent)).toEqual(['Fades in on scroll'])
+  })
+
+  it('keeps display:none text (tabs/accordions toggle; not re-collected on reveal)', () => {
+    const blocks = findBlocks(body('<p style="display:none">Tab panel two</p>'))
+    expect(blocks.map((b) => b.textContent)).toEqual(['Tab panel two'])
+  })
+})
+
 describe('isSkippableText', () => {
   it.each(['', '   ', '42', '3.14', '1 234,56', '→ ★ —', '$99.99', '(2)'])(
     'skips %j',
