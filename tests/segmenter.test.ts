@@ -159,6 +159,13 @@ describe('findBlocks — non-rendering text', () => {
     const blocks = findBlocks(body('<p style="display:none">Tab panel two</p>'))
     expect(blocks.map((b) => b.textContent)).toEqual(['Tab panel two'])
   })
+
+  it('keeps descendants that override a font-size:0 container (ul{font-size:0} li{font-size:14px})', () => {
+    const blocks = findBlocks(
+      body('<ul style="font-size:0"><li style="font-size:14px">Item one</li><li style="font-size:14px">Item two</li></ul>'),
+    )
+    expect(blocks.map((b) => b.textContent)).toEqual(['Item one', 'Item two'])
+  })
 })
 
 describe('isSkippableText', () => {

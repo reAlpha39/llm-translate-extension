@@ -34,8 +34,10 @@ function cannotRenderText(el: Element): boolean {
   return parseFloat(view.getComputedStyle(el).fontSize) === 0
 }
 
-// An element the segmenter must neither enter nor emit: statically skipped
-// (SKIP_SELECTOR) or non-rendering (font-size:0). Callers treat it as a run boundary.
+// An element the segmenter must not fold into a translatable inline run:
+// statically skipped (SKIP_SELECTOR) or non-rendering (font-size:0). Used only
+// at the run-membership gates (isInlineOnly / isInlineNode) — callers treat it
+// as a run boundary, not as a signal to skip the element's subtree.
 function isSkippedElement(el: Element): boolean {
   return el.matches(SKIP_SELECTOR) || cannotRenderText(el)
 }
@@ -83,9 +85,9 @@ function materializeRun(run: Node[], parent: Element): Element | null {
 export function findBlocks(root: Element): Element[] {
   const blocks: Element[] = []
   const visit = (el: Element): void => {
-    if (isSkippedElement(el)) return
+    if (el.matches(SKIP_SELECTOR)) return
     if (isInlineOnly(el)) {
-      if (!isSkippableText(el.textContent ?? '')) blocks.push(el)
+      if (!isSkippableText(el.textContent ?? '') && !cannotRenderText(el)) blocks.push(el)
       return // never descend into an accepted block
     }
     // Mixed content: gather runs of loose inline siblings (split on <br> and on
@@ -103,7 +105,7 @@ export function findBlocks(root: Element): Element[] {
         continue
       }
       flush() // boundary: <br>, a skipped element, or a block child
-      if (node.nodeType === Node.ELEMENT_NODE && !isSkippedElement(node as Element)) {
+      if (node.nodeType === Node.ELEMENT_NODE && !(node as Element).matches(SKIP_SELECTOR)) {
         visit(node as Element)
       }
     }
