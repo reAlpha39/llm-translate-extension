@@ -22,24 +22,50 @@ export function isSkippableText(text: string): boolean {
   return false
 }
 
-// A computed font-size of 0 means the text is a hidden image-replacement placeholder:
-// the visible glyphs come from a background-image, the text node itself never paints.
-// Translating it wastes LLM calls and produces text that shows in the DOM but not on
-// screen. Unknown/NaN (detached node, no defaultView) → treated as renderable, so we
-// never drop content on doubt. Deliberately NOT extended to display:none / visibility /
-// opacity: those toggle, and the scheduler does not re-collect on style change.
-function cannotRenderText(el: Element): boolean {
+// Renderability is decided per text node by the computed font-size of the element that
+// DIRECTLY contains it. A computed font-size of 0 is the CSS image-replacement idiom:
+// glyphs come from a background-image and the text node itself never paints, so it is not
+// worth translating (wasted LLM calls; text that shows in the DOM but not on screen).
+// Computed style already folds in inheritance AND descendant overrides, so a font-size:0
+// container with a re-sized child is handled correctly at the text-node level. Deliberately
+// NOT extended to display:none / visibility / opacity: those toggle, and the scheduler does
+// not re-collect on style change, so skipping them would strand revealed content.
+function elementRenders(el: Element): boolean {
   const view = el.ownerDocument.defaultView
-  if (!view) return false
-  return parseFloat(view.getComputedStyle(el).fontSize) === 0
+  if (!view) return true // no computed style available → assume renderable (never drop on doubt)
+  return parseFloat(view.getComputedStyle(el).fontSize) !== 0
 }
 
-// An element the segmenter must not fold into a translatable inline run:
-// statically skipped (SKIP_SELECTOR) or non-rendering (font-size:0). Used only
-// at the run-membership gates (isInlineOnly / isInlineNode) — callers treat it
-// as a run boundary, not as a signal to skip the element's subtree.
+// An element that must not join or anchor a translatable run: statically skipped
+// (SKIP_SELECTOR) or non-rendering (font-size:0). Used ONLY at the run-membership gates
+// (isInlineOnly's child check and isInlineNode) so a font-size:0 inline element splits a
+// run — never at the subtree-recursion gates in visit(), where excluding a font-size:0
+// container would wrongly drop descendants that override the size.
 function isSkippedElement(el: Element): boolean {
-  return el.matches(SKIP_SELECTOR) || cannotRenderText(el)
+  return el.matches(SKIP_SELECTOR) || !elementRenders(el)
+}
+
+// A block is worth emitting only if it holds at least one non-blank text node whose own
+// immediate parent renders. Stops at the first renderable text node.
+function hasRenderableText(el: Element): boolean {
+  const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent?.trim()) continue
+    const parent = n.parentElement
+    if (parent && elementRenders(parent)) return true
+  }
+  return false
+}
+
+// A loose run (built during mixed-content handling) renders if any member does: a bare
+// text node renders when its owning `parent` element renders; a nested inline element is
+// judged by its own text descendants.
+function runHasRenderableText(run: Node[], parent: Element): boolean {
+  return run.some((n) => {
+    if (n.nodeType === Node.TEXT_NODE) return !!n.textContent?.trim() && elementRenders(parent)
+    if (n.nodeType === Node.ELEMENT_NODE) return hasRenderableText(n as Element)
+    return false
+  })
 }
 
 function isInlineOnly(el: Element): boolean {
@@ -65,11 +91,13 @@ function isInlineNode(node: Node): boolean {
 // Turn a run of consecutive inline-level siblings into a translatable block.
 // A single inline-only element is used as-is; loose text (or a mix) is wrapped
 // in a synthetic <span data-llmt-wrap> spliced into the DOM so the applier has an
-// element to replaceChildren on. Whitespace/symbol-only runs are left untouched.
+// element to replaceChildren on. Whitespace/symbol-only runs, and runs with no
+// renderable text (font-size:0 image-replacement), are left untouched.
 function materializeRun(run: Node[], parent: Element): Element | null {
   if (run.length === 0) return null
   const text = run.map((n) => n.textContent ?? '').join('')
   if (isSkippableText(text)) return null
+  if (!runHasRenderableText(run, parent)) return null
   if (run.length === 1 && run[0].nodeType === Node.ELEMENT_NODE) {
     const only = run[0] as Element
     if (isInlineOnly(only)) return only // real inline element or an existing wrapper
@@ -87,7 +115,7 @@ export function findBlocks(root: Element): Element[] {
   const visit = (el: Element): void => {
     if (el.matches(SKIP_SELECTOR)) return
     if (isInlineOnly(el)) {
-      if (!isSkippableText(el.textContent ?? '') && !cannotRenderText(el)) blocks.push(el)
+      if (!isSkippableText(el.textContent ?? '') && hasRenderableText(el)) blocks.push(el)
       return // never descend into an accepted block
     }
     // Mixed content: gather runs of loose inline siblings (split on <br> and on

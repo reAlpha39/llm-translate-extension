@@ -166,6 +166,27 @@ describe('findBlocks — non-rendering text', () => {
     )
     expect(blocks.map((b) => b.textContent)).toEqual(['Item one', 'Item two'])
   })
+
+  it('keeps a font-size:0 wrapper whose only child overrides the size', () => {
+    const blocks = findBlocks(
+      body('<div style="font-size:0"><span style="font-size:14px">Visible child</span></div>'),
+    )
+    expect(blocks.map((b) => b.textContent)).toEqual(['Visible child'])
+  })
+
+  it('keeps an overriding inline descendant inside a font-size:0 block', () => {
+    const blocks = findBlocks(
+      body('<p style="font-size:0"><a href="/x" style="font-size:14px">Click here</a></p>'),
+    )
+    expect(blocks.map((b) => b.textContent)).toEqual(['Click here'])
+  })
+
+  it('drops loose text owned by a font-size:0 container but keeps a resized block sibling', () => {
+    const blocks = findBlocks(
+      body('<div style="font-size:0">Loose hidden text<p style="font-size:14px">Real content</p></div>'),
+    )
+    expect(blocks.map((b) => b.textContent)).toEqual(['Real content'])
+  })
 })
 
 describe('isSkippableText', () => {
