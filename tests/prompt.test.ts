@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildMessages, languageName, parseResponse } from '../src/lib/prompt'
+import {
+  buildMessages,
+  DEFAULT_PROMPT_TEMPLATE,
+  languageName,
+  parseResponse,
+  renderPrompt,
+  validatePromptTemplate,
+} from '../src/lib/prompt'
 
 describe('languageName', () => {
   it('maps codes to English names', () => {
@@ -14,83 +21,97 @@ describe('languageName', () => {
   })
 })
 
+describe('renderPrompt', () => {
+  const base = { targetLang: 'es', sourceLang: '', texts: [] as string[], corrective: false }
+
+  it('substitutes {{targetLang}} with the language name', () => {
+    expect(renderPrompt('into {{targetLang}}', base)).toBe('into Spanish')
+  })
+  it('substitutes {{texts}} with the JSON payload', () => {
+    expect(renderPrompt('{{texts}}', { ...base, texts: ['a', 'b'] })).toBe('["a","b"]')
+  })
+  it('substitutes {{sourceLang}} with the language name when set', () => {
+    expect(renderPrompt('from {{sourceLang}}', { ...base, sourceLang: 'ja' })).toBe('from Japanese')
+  })
+  it('renders {{sourceLang}} as "the source language" when blank or whitespace', () => {
+    expect(renderPrompt('from {{sourceLang}}', { ...base, sourceLang: '   ' })).toBe(
+      'from the source language',
+    )
+  })
+  it('appends the corrective retry note only when corrective', () => {
+    expect(renderPrompt('x', { ...base, corrective: true })).toContain('previous answer was invalid')
+    expect(renderPrompt('x', base)).not.toContain('previous answer was invalid')
+  })
+  it('substitutes {{texts}} last, so a token inside the payload stays literal', () => {
+    expect(renderPrompt('{{targetLang}} {{texts}}', { ...base, texts: ['{{targetLang}}'] })).toBe(
+      'Spanish ["{{targetLang}}"]',
+    )
+  })
+})
+
+describe('validatePromptTemplate', () => {
+  it('accepts the shipped default', () => {
+    expect(validatePromptTemplate(DEFAULT_PROMPT_TEMPLATE)).toEqual({ ok: true })
+  })
+  it('rejects an empty or whitespace-only template', () => {
+    expect(validatePromptTemplate('   ')).toEqual({ ok: false, error: 'Prompt template cannot be empty.' })
+  })
+  it('rejects a template missing {{texts}}', () => {
+    const r = validatePromptTemplate('into {{targetLang}}')
+    expect(r.ok).toBe(false)
+    expect((r as { error: string }).error).toContain('{{texts}}')
+  })
+  it('rejects a template missing {{targetLang}}', () => {
+    const r = validatePromptTemplate('data {{texts}}')
+    expect(r.ok).toBe(false)
+    expect((r as { error: string }).error).toContain('{{targetLang}}')
+  })
+})
+
 describe('buildMessages', () => {
   it('emits a single user message with no system prompt (Hy-MT2 single-turn style)', () => {
-    const msgs = buildMessages(['Hello [[1]]world[[/1]]', 'Bye'], 'es')
+    const msgs = buildMessages(['Hello [[1]]world[[/1]]', 'Bye'], 'es', DEFAULT_PROMPT_TEMPLATE)
     expect(msgs).toHaveLength(1)
     expect(msgs[0].role).toBe('user')
     expect(msgs.some((m) => m.role === 'system')).toBe(false)
   })
 
-  it('puts the JSON array in the ### Source Data section', () => {
-    const [msg] = buildMessages(['Hello [[1]]world[[/1]]', 'Bye'], 'es')
-    expect(msg.content).toContain('Spanish')
-    expect(msg.content).toContain('[[')
-    expect(msg.content.toLowerCase()).toContain('json')
-    const marker = '### Source Data\n'
-    const idx = msg.content.indexOf(marker)
-    expect(idx).toBeGreaterThan(-1)
-    expect(JSON.parse(msg.content.slice(idx + marker.length))).toEqual(['Hello [[1]]world[[/1]]', 'Bye'])
-  })
-
-  it('uses the Hy-MT2 instruction structure (Task / Strict Rules / Source Data)', () => {
-    const [msg] = buildMessages(['Hi'], 'es')
+  it('renders the default template with the payload in the ### Source Data section', () => {
+    const [msg] = buildMessages(['Hello [[1]]world[[/1]]', 'Bye'], 'es', DEFAULT_PROMPT_TEMPLATE)
     expect(msg.content).toContain('### Task')
     expect(msg.content).toContain('### Strict Rules')
-    expect(msg.content).toContain('### Source Data')
     expect(msg.content).toContain('**Output Format:**')
     expect(msg.content).toContain('**Delimiter Preservation:**')
     expect(msg.content).toContain('**Selective Translation:**')
-  })
-
-  it('adds a corrective retry rule when retrying', () => {
-    expect(buildMessages(['x'], 'es', true)[0].content).toContain('previous answer was invalid')
-    expect(buildMessages(['x'], 'es')[0].content).not.toContain('previous answer was invalid')
-  })
-
-  it('folds a custom prompt into the rules as an Additional Instruction', () => {
-    const [msg] = buildMessages(['Hi'], 'es', false, 'Formal tone.')
-    expect(msg.content).toContain('**Additional Instruction:** Formal tone.')
-    expect(msg.content).toContain('["Hi"]') // source payload still intact
-  })
-
-  it('trims the custom prompt and ignores empty or whitespace-only values', () => {
-    expect(buildMessages(['Hi'], 'es', false, '  Formal tone.  ')[0].content).toContain(
-      '**Additional Instruction:** Formal tone.',
-    )
-    expect(buildMessages(['Hi'], 'es', false, '')[0]).toEqual(buildMessages(['Hi'], 'es')[0])
-    expect(buildMessages(['Hi'], 'es', false, '   ')[0]).toEqual(buildMessages(['Hi'], 'es')[0])
-  })
-
-  it('keeps both the custom prompt and corrective rule on retries', () => {
-    const [msg] = buildMessages(['x'], 'es', true, 'Formal tone.')
-    expect(msg.content).toContain('**Additional Instruction:** Formal tone.')
-    expect(msg.content).toContain('previous answer was invalid')
+    expect(msg.content).toContain('Spanish')
+    const marker = '### Source Data\n'
+    const idx = msg.content.indexOf(marker)
+    expect(idx).toBeGreaterThan(-1)
+    expect(JSON.parse(msg.content.slice(idx + marker.length))).toEqual([
+      'Hello [[1]]world[[/1]]',
+      'Bye',
+    ])
   })
 
   it('pins direction when sourceLang is set', () => {
-    const [msg] = buildMessages(['Hi'], 'en', false, '', 'ja')
-    expect(msg.content).toContain('Translate each string from Japanese into English.')
-    expect(msg.content).toContain('Every output string must be in English — never reply in Japanese')
-    expect(msg.content).toContain('never mix languages within a string')
-    expect(msg.content).not.toContain('Auto-detect')
+    const [msg] = buildMessages(['Hi'], 'en', DEFAULT_PROMPT_TEMPLATE, false, 'ja')
+    expect(msg.content).toContain('Translate from Japanese into English.')
   })
 
-  it('keeps auto-detect wording when sourceLang is empty, whitespace, or omitted', () => {
-    expect(buildMessages(['Hi'], 'en')[0].content).toContain(
-      'Auto-detect the source language and translate each string into English.',
+  it('uses auto-detect wording when sourceLang is empty', () => {
+    const [msg] = buildMessages(['Hi'], 'en', DEFAULT_PROMPT_TEMPLATE)
+    expect(msg.content).toContain('Translate from the source language into English.')
+  })
+
+  it('adds the corrective retry note on retry', () => {
+    expect(buildMessages(['x'], 'es', DEFAULT_PROMPT_TEMPLATE, true)[0].content).toContain(
+      'previous answer was invalid',
     )
-    expect(buildMessages(['Hi'], 'en', false, '', '')[0]).toEqual(buildMessages(['Hi'], 'en')[0])
-    expect(buildMessages(['Hi'], 'en', false, '', '   ')[0]).toEqual(buildMessages(['Hi'], 'en')[0])
   })
 
-  it('keeps the JSON contract, token rules, corrective, and custom prompt with sourceLang set', () => {
-    const [msg] = buildMessages(['x'], 'en', true, 'Formal tone.', 'ja')
-    expect(msg.content.toLowerCase()).toContain('json')
-    expect(msg.content).toContain('[[')
-    expect(msg.content).toContain('previous answer was invalid')
-    expect(msg.content).toContain('**Additional Instruction:** Formal tone.')
-    expect(msg.content).toContain('["x"]')
+  it('renders a fully custom template verbatim with tokens filled', () => {
+    const [msg] = buildMessages(['hi'], 'es', 'TONE=formal into {{targetLang}}\n{{texts}}')
+    expect(msg.content).toBe('TONE=formal into Spanish\n["hi"]')
   })
 })
 

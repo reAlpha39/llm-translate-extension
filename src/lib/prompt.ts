@@ -11,46 +11,66 @@ export function languageName(code: string): string {
   }
 }
 
-
 // Hy-MT2 is trained to follow the whole instruction + source text in ONE prompt turn
 // (### Task / ### Strict Rules / ### Source Data), NOT a system+user split — see the
-// Hy-MT2 tech report arXiv:2605.22064v2, Table 1 ("Structured Data" template) and the
-// case studies in Fig 3-5, where the source text sits inside the same prompt block.
-// So we emit a single user message with the JSON payload in the ### Source Data section.
+// Hy-MT2 tech report arXiv:2605.22064v2. buildMessages renders a user-editable template
+// (DEFAULT_PROMPT_TEMPLATE below) and emits a single user message.
 const CORRECTIVE_NOTE =
   'Your previous answer was invalid. Reply with exactly one translated string per input string,' +
   ' in the same order, preserving every [[n]] and [[/n]] token exactly as given, with no additions.'
 
+export const DEFAULT_PROMPT_TEMPLATE = `### Task
+Translate the user-facing text in the following JSON array into {{targetLang}}.
+
+### Strict Rules
+1. **Output Format:** Reply with ONLY a JSON array of the translated strings — same length, same order as the input. Do not add keys, wrap the array in an object, or write any explanation.
+2. **Delimiter Preservation:** Strings may contain placeholder tokens such as [[1]] and [[/1]]. You MUST retain every token exactly as written, in the same position, wrapping the corresponding translated words. Never translate, escape, drop, reorder, or invent tokens.
+3. **Selective Translation:** Translate ONLY the natural-language text. Leave URLs, code, and placeholder tokens unchanged.
+4. **Language:** Translate from {{sourceLang}} into {{targetLang}}. Every output string must be in {{targetLang}}, and never mix languages within a string.
+
+### Source Data
+{{texts}}`
+
+export interface RenderVars {
+  targetLang: string
+  sourceLang: string
+  texts: string[]
+  corrective: boolean
+}
+
+export function renderPrompt(template: string, vars: RenderVars): string {
+  const src = vars.sourceLang.trim()
+  const sourceName = src ? languageName(src) : 'the source language'
+  // {{texts}} is substituted LAST so a token appearing inside the payload is not re-substituted.
+  const content = template
+    .replaceAll('{{targetLang}}', languageName(vars.targetLang))
+    .replaceAll('{{sourceLang}}', sourceName)
+    .replaceAll('{{texts}}', JSON.stringify(vars.texts))
+  return vars.corrective ? `${content}\n\n### Retry\n${CORRECTIVE_NOTE}` : content
+}
+
+export function validatePromptTemplate(
+  template: string,
+): { ok: true } | { ok: false; error: string } {
+  const t = template.trim()
+  if (!t) return { ok: false, error: 'Prompt template cannot be empty.' }
+  if (!t.includes('{{texts}}')) {
+    return { ok: false, error: 'Prompt template must include the {{texts}} token.' }
+  }
+  if (!t.includes('{{targetLang}}')) {
+    return { ok: false, error: 'Prompt template must include the {{targetLang}} token.' }
+  }
+  return { ok: true }
+}
+
 export function buildMessages(
   texts: string[],
   targetLang: string,
+  template: string,
   corrective = false,
-  customPrompt = '',
   sourceLang = '',
 ): ChatMessage[] {
-  const lang = languageName(targetLang)
-  const src = sourceLang.trim()
-  const srcName = src ? languageName(src) : ''
-  const direction = src
-    ? `Translate each string from ${srcName} into ${lang}. Every output string must be in ${lang} — never reply in ${srcName}, and never mix languages within a string.`
-    : `Auto-detect the source language and translate each string into ${lang}. Every output string must be in ${lang}, and never mix languages within a string.`
-  const custom = customPrompt.trim()
-  const rules = [
-    '1. **Output Format:** Reply with ONLY a JSON array of the translated strings — same length, same order as the input. Do not add keys, wrap the array in an object, or write any explanation.',
-    '2. **Delimiter Preservation:** Strings may contain placeholder tokens such as [[1]] and [[/1]]. You MUST retain every token exactly as written, in the same position, wrapping the corresponding translated words. Never translate, escape, drop, reorder, or invent tokens.',
-    '3. **Selective Translation:** Translate ONLY the natural-language text. Leave URLs, code, and placeholder tokens unchanged.',
-    `4. **Language:** ${direction}`,
-  ]
-  if (custom) rules.push(`${rules.length + 1}. **Additional Instruction:** ${custom}`)
-  if (corrective) rules.push(`${rules.length + 1}. **Retry:** ${CORRECTIVE_NOTE}`)
-  const content =
-    '### Task\n' +
-    `Translate the user-facing text in the following JSON array into ${lang}.\n\n` +
-    '### Strict Rules\n' +
-    rules.join('\n') +
-    '\n\n### Source Data\n' +
-    JSON.stringify(texts)
-  return [{ role: 'user', content }]
+  return [{ role: 'user', content: renderPrompt(template, { targetLang, sourceLang, texts, corrective }) }]
 }
 
 export function parseResponse(raw: string, expectedLength: number): string[] | null {
