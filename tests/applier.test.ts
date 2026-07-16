@@ -149,3 +149,69 @@ describe('discard', () => {
     expect(registry.discard(999)).toBe(false)
   })
 })
+
+describe('reconcile (reapply-only)', () => {
+  it("returns 'stable' when the block still holds our translation", () => {
+    const [title] = registry.collect(document.body)
+    registry.apply(title.id, 'Título')
+    expect(registry.reconcile(document.querySelector('h1')!)).toBe('stable')
+    expect(document.querySelector('h1')?.textContent).toBe('Título')
+  })
+
+  it("re-applies the stored translation when the source is re-stamped in place (replace)", () => {
+    const [title] = registry.collect(document.body)
+    registry.apply(title.id, 'Título')
+    const h1 = document.querySelector('h1')!
+    h1.replaceChildren(document.createTextNode('Title')) // framework re-stamped the source
+    expect(registry.reconcile(h1)).toBe('reapplied')
+    expect(h1.textContent).toBe('Título')
+    expect(h1.getAttribute('data-llmt')).toBe('done')
+  })
+
+  it("re-applies when the framework APPENDS its source after our translation (real Polymer behavior)", () => {
+    const [title] = registry.collect(document.body)
+    registry.apply(title.id, 'Título')
+    const h1 = document.querySelector('h1')!
+    // YouTube's yt-formatted-string keeps our text node and appends its own source node.
+    h1.append(document.createTextNode('Title'))
+    expect(h1.textContent).toBe('TítuloTitle')
+    expect(registry.reconcile(h1)).toBe('reapplied')
+    expect(h1.textContent).toBe('Título') // restored, NOT re-translated
+  })
+
+  it("converges: a second reconcile after reapply is 'stable' (never loops, never re-translates)", () => {
+    const [title] = registry.collect(document.body)
+    registry.apply(title.id, 'Título')
+    const h1 = document.querySelector('h1')!
+    h1.append(document.createTextNode('Title'))
+    expect(registry.reconcile(h1)).toBe('reapplied')
+    expect(registry.reconcile(h1)).toBe('stable')
+  })
+
+  it("leaves genuinely new / expanded text alone — never clobbers, never re-translates", () => {
+    const [title] = registry.collect(document.body)
+    registry.apply(title.id, 'Título')
+    const h1 = document.querySelector('h1')!
+    h1.replaceChildren(document.createTextNode('An entirely different expanded heading'))
+    expect(registry.reconcile(h1)).toBe('left')
+    expect(h1.textContent).toBe('An entirely different expanded heading') // untouched
+  })
+
+  it('re-applies through inline structure on an append re-stamp', () => {
+    const [, link] = registry.collect(document.body) // 'click [[1]]here[[/1]] now'
+    registry.apply(link.id, '[[1]]aquí[[/1]] haz clic')
+    const p = document.querySelectorAll('p')[0]
+    p.append(document.createTextNode('click here now')) // appended plain source
+    expect(registry.reconcile(p)).toBe('reapplied')
+    expect(p.innerHTML).toBe('<a href="/x">aquí</a> haz clic')
+  })
+
+  it("ignores blocks it never translated (state is not 'done')", () => {
+    registry.collect(document.body) // title stays pending
+    expect(registry.reconcile(document.querySelector('h1')!)).toBe('stable')
+  })
+
+  it("returns 'stable' for a block the registry never collected", () => {
+    expect(registry.reconcile(document.createElement('div'))).toBe('stable')
+  })
+})

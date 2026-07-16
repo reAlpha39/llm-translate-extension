@@ -10,11 +10,16 @@ export interface SegmentRecord {
   slots: Element[]
   originalChildren: Node[]
   state: SegmentState
+  translated?: string
 }
+
+/** Strip placeholder tokens ([[n]] / [[/n]]) to compare against a block's plain textContent. */
+const stripTokens = (encoded: string): string => encoded.replace(/\[\[\/?\d+\]\]/gu, '')
 
 export class SegmentRegistry {
   private records = new Map<number, SegmentRecord>()
   private known = new WeakSet<Element>()
+  private byBlock = new WeakMap<Element, SegmentRecord>()
   private nextId = 1
 
   collect(root: Element): SegmentRecord[] {
@@ -32,6 +37,7 @@ export class SegmentRegistry {
         state: 'pending',
       }
       this.records.set(record.id, record)
+      this.byBlock.set(block, record)
       fresh.push(record)
     }
     return fresh
@@ -48,10 +54,41 @@ export class SegmentRegistry {
       console.debug('[llmt] segment kept original (skipped)', id)
       return false
     }
+    record.translated = clean
     record.block.replaceChildren(...decodeToNodes(clean, record.slots))
     record.block.setAttribute('data-llmt', 'done')
     record.state = 'done'
     return true
+  }
+
+  /**
+   * A translated block was mutated from outside. This is REAPPLY-ONLY: it restores the
+   * stored translation when the block was clobbered by a re-stamp of the SAME source, and
+   * otherwise leaves the block untouched. It NEVER re-translates — a guard that generated
+   * new translation work from arbitrary DOM mutations caused a runaway loop on YouTube.
+   *
+   * YouTube's Polymer (`yt-formatted-string`) re-renders by APPENDING its source text node
+   * next to our translation (keeping ours), so the clobbered content is either the bare
+   * source (a rare full replace) or `translation + source` (the observed append). Both mean
+   * "same source re-stamped" → re-apply. Any other content (the description expander's full
+   * text, genuinely new text) is left alone so it is never clobbered by a stale translation.
+   * Comparison is on plain textContent so it is robust to the framework rebuilding inline
+   * structure (links) with different element identities.
+   */
+  reconcile(block: Element): 'stable' | 'reapplied' | 'left' {
+    const record = this.byBlock.get(block)
+    if (!record || record.state !== 'done' || record.translated === undefined) return 'stable'
+    const cur = block.textContent ?? ''
+    const translated = stripTokens(record.translated)
+    if (cur === translated) return 'stable' // our own write / already correct
+    const source = stripTokens(record.text)
+    const rest = cur.startsWith(translated) ? cur.slice(translated.length) : cur
+    if (cur === source || rest === source) {
+      record.block.replaceChildren(...decodeToNodes(record.translated, record.slots))
+      record.block.setAttribute('data-llmt', 'done')
+      return 'reapplied'
+    }
+    return 'left'
   }
 
   /**
