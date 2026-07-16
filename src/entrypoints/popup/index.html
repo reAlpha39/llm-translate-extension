@@ -74,10 +74,11 @@
             </datalist>
             <span class="hint">BCP-47 code.</span>
           </label>
-          <label class="grid gap-1 text-xs font-semibold">Custom prompt (optional)
-            <textarea id="customPrompt" class="field" rows="3" maxlength="2000"></textarea>
-            <span class="hint">Added to every translation request. Example: Formal tone. Keep programming terms in English.</span>
+          <label class="grid gap-1 text-xs font-semibold">Prompt template
+            <textarea id="promptTemplate" class="field font-mono" rows="14" maxlength="8000"></textarea>
+            <span class="hint">The full translation prompt. Tokens: <code>{{targetLang}}</code>, <code>{{sourceLang}}</code>, <code>{{texts}}</code>. <code>{{texts}}</code> and <code>{{targetLang}}</code> are required.</span>
           </label>
+          <button type="button" id="reset-prompt" class="btn-secondary justify-self-start">Reset to default</button>
           <label class="grid gap-1 text-xs font-semibold">Batch size (segments)
             <input id="maxSegments" type="number" class="field" min="1" max="50" />
           </label>

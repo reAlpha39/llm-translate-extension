@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser'
 import { needsPermission, originPattern } from '@/lib/endpoint'
 import type { WorkerResponses } from '@/lib/messages'
 import { saveOptions } from '@/lib/optionsSave'
+import { DEFAULT_PROMPT_TEMPLATE } from '@/lib/prompt'
 import { getSettings } from '@/lib/settings'
 
 function el<T extends HTMLElement>(id: string): T {
@@ -69,7 +70,7 @@ export async function loadSettingsForm(): Promise<void> {
     el<HTMLInputElement>('targetLang').value = settings.targetLang
     el<HTMLInputElement>('maxSegments').value = String(settings.maxSegments)
     el<HTMLInputElement>('maxChars').value = String(settings.maxChars)
-    el<HTMLTextAreaElement>('customPrompt').value = settings.customPrompt
+    el<HTMLTextAreaElement>('promptTemplate').value = settings.promptTemplate
     await syncGrantState(settings.endpoint)
     await refreshModels(settings.model)
   } catch (err) {
@@ -110,6 +111,9 @@ async function onGrantClick(): Promise<void> {
 /** Attach the submit and grant handlers; called once at popup startup. */
 export function initSettingsForm(): void {
   el<HTMLButtonElement>('grant').addEventListener('click', () => void onGrantClick())
+  el<HTMLButtonElement>('reset-prompt').addEventListener('click', () => {
+    el<HTMLTextAreaElement>('promptTemplate').value = DEFAULT_PROMPT_TEMPLATE
+  })
   el<HTMLFormElement>('form').addEventListener('submit', async (event) => {
     event.preventDefault()
     const message = el('message')
@@ -124,7 +128,7 @@ export function initSettingsForm(): void {
           targetLang: el<HTMLInputElement>('targetLang').value,
           maxSegments: Number(el<HTMLInputElement>('maxSegments').value) || 10,
           maxChars: Number(el<HTMLInputElement>('maxChars').value) || 1500,
-          customPrompt: el<HTMLTextAreaElement>('customPrompt').value,
+          promptTemplate: el<HTMLTextAreaElement>('promptTemplate').value,
         },
         (pattern) => browser.permissions.contains({ origins: [pattern] }),
       )
