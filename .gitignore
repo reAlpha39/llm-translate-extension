@@ -11,3 +11,4 @@ playwright-report/
 .playwright-mcp/
 char_blocks.json
 char_blocks_v2.json
+docs/
