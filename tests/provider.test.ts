@@ -2,7 +2,7 @@
 import http from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import { chatBatch, listModels } from '../src/lib/provider'
-import { buildMessages } from '../src/lib/prompt'
+import { buildMessages, DEFAULT_PROMPT_TEMPLATE } from '../src/lib/prompt'
 
 let server: http.Server | undefined
 
@@ -18,7 +18,7 @@ function serve(handler: http.RequestListener): Promise<string> {
 
 afterEach(() => server?.close())
 
-const messages = buildMessages(['hello'], 'es')
+const messages = buildMessages(['hello'], 'es', DEFAULT_PROMPT_TEMPLATE)
 
 describe('chatBatch', () => {
   it('happy path: posts OpenAI body to /v1/chat/completions, returns choices content', async () => {
