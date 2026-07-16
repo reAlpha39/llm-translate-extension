@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>image-replacement fixture</title>
+    <style>
+      /* CSS image-replacement, as used by azarashi-soft o-kanojo2's #story section: the
+         real text is present in the DOM (SEO/accessibility) but hidden at font-size:0, and
+         the visible glyphs are supplied by a background-image. A DOM text-swap can never
+         make this show on screen, so the segmenter must skip it — otherwise it wastes
+         local-LLM calls and produces the "translated in the DOM but blank on screen" bug. */
+      #story .text {
+        display: block;
+        font-size: 0;
+        background-image: url("data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==");
+      }
+    </style>
+  </head>
+  <body>
+    <h1>visible heading</h1>
+    <section id="story">
+      <span class="text">hidden synopsis alpha</span>
+      <span class="text">hidden synopsis beta</span>
+    </section>
+    <p id="visible">plain visible paragraph</p>
+  </body>
+</html>
