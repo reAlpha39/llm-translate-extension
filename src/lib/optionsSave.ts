@@ -1,7 +1,8 @@
 import { needsPermission, normalizeEndpoint, originPattern } from '@/lib/endpoint'
+import { validatePromptTemplate } from '@/lib/prompt'
 import { saveSettings } from '@/lib/settings'
 
-export const MAX_CUSTOM_PROMPT_CHARS = 2000
+export const MAX_PROMPT_TEMPLATE_CHARS = 8000
 
 export interface OptionsForm {
   endpoint: string
@@ -11,7 +12,7 @@ export interface OptionsForm {
   sourceLang: string
   maxSegments: number
   maxChars: number
-  customPrompt: string
+  promptTemplate: string
 }
 
 export type SaveResult =
@@ -33,6 +34,11 @@ export async function saveOptions(
   if (!endpoint) {
     return { ok: false, error: 'Endpoint must be a valid http(s) URL, e.g. http://localhost:11434' }
   }
+  const promptTemplate = form.promptTemplate.trim().slice(0, MAX_PROMPT_TEMPLATE_CHARS)
+  const templateCheck = validatePromptTemplate(promptTemplate)
+  if (!templateCheck.ok) {
+    return { ok: false, error: templateCheck.error }
+  }
   await saveSettings({
     endpoint,
     apiKey: form.apiKey.trim(),
@@ -41,7 +47,7 @@ export async function saveOptions(
     sourceLang: form.sourceLang.trim(),
     maxSegments: form.maxSegments,
     maxChars: form.maxChars,
-    customPrompt: form.customPrompt.trim().slice(0, MAX_CUSTOM_PROMPT_CHARS),
+    promptTemplate,
   })
   if (needsPermission(endpoint) && !(await hasPermission(originPattern(endpoint)))) {
     return { ok: true, needsGrant: true, pattern: originPattern(endpoint) }

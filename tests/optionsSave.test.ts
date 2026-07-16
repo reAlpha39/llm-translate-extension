@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing'
-import { MAX_CUSTOM_PROMPT_CHARS, saveOptions } from '../src/lib/optionsSave'
+import { MAX_PROMPT_TEMPLATE_CHARS, saveOptions } from '../src/lib/optionsSave'
+import { DEFAULT_PROMPT_TEMPLATE } from '../src/lib/prompt'
 import { getSettings } from '../src/lib/settings'
 
 beforeEach(() => fakeBrowser.reset())
@@ -13,7 +14,7 @@ const form = {
   sourceLang: '',
   maxSegments: 8,
   maxChars: 1200,
-  customPrompt: '',
+  promptTemplate: DEFAULT_PROMPT_TEMPLATE,
 }
 
 describe('saveOptions', () => {
@@ -51,17 +52,30 @@ describe('saveOptions', () => {
     expect((await getSettings()).endpoint).toBe('http://192.168.1.2:11434')
   })
 
-  it('trims and persists the custom prompt', async () => {
+  it('trims and persists a valid prompt template', async () => {
     const hasPermission = vi.fn()
-    const result = await saveOptions({ ...form, customPrompt: '  Formal tone.  ' }, hasPermission)
+    const result = await saveOptions(
+      { ...form, promptTemplate: '  Into {{targetLang}}: {{texts}}  ' },
+      hasPermission,
+    )
     expect(result).toEqual({ ok: true, needsGrant: false })
-    expect((await getSettings()).customPrompt).toBe('Formal tone.')
+    expect((await getSettings()).promptTemplate).toBe('Into {{targetLang}}: {{texts}}')
   })
 
-  it('caps the custom prompt at MAX_CUSTOM_PROMPT_CHARS', async () => {
+  it('caps the prompt template at MAX_PROMPT_TEMPLATE_CHARS', async () => {
     const hasPermission = vi.fn()
-    await saveOptions({ ...form, customPrompt: 'x'.repeat(MAX_CUSTOM_PROMPT_CHARS + 5) }, hasPermission)
-    expect((await getSettings()).customPrompt).toHaveLength(MAX_CUSTOM_PROMPT_CHARS)
+    // Tokens up front so they survive the slice and the template stays valid.
+    const long = '{{texts}} {{targetLang}} ' + 'x'.repeat(MAX_PROMPT_TEMPLATE_CHARS)
+    await saveOptions({ ...form, promptTemplate: long }, hasPermission)
+    expect((await getSettings()).promptTemplate).toHaveLength(MAX_PROMPT_TEMPLATE_CHARS)
+  })
+
+  it('rejects an invalid prompt template without saving', async () => {
+    const hasPermission = vi.fn()
+    const result = await saveOptions({ ...form, promptTemplate: 'no tokens here' }, hasPermission)
+    expect(result.ok).toBe(false)
+    expect((result as { error: string }).error).toContain('{{texts}}')
+    expect((await getSettings()).model).toBeNull() // nothing persisted
   })
 
   it('trims and persists the source language', async () => {
