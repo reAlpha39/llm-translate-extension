@@ -47,6 +47,11 @@ function isSkippedElement(el: Element): boolean {
 
 // A block is worth emitting only if it holds at least one non-blank text node whose own
 // immediate parent renders. Stops at the first renderable text node.
+// Known limitation: this is an existence check, not a per-fragment filter. When a
+// non-rendering fragment and a renderable one share one run with no boundary between them
+// (e.g. `<p style="font-size:0">hidden <b style="font-size:14px">shown</b></p>`), the whole
+// block ships and the hidden fragment is translated too. It stays font-size:0 after, so it
+// never paints — the cost is a wasted call on that fragment, not stranded visible text.
 function hasRenderableText(el: Element): boolean {
   const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
