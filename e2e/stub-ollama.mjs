@@ -42,9 +42,11 @@ export function startStubOllama(port = 11434) {
       req.on('end', () => {
         const { messages } = JSON.parse(body)
         chatRequests.push(messages)
-        // The user message may carry a custom-prompt prefix before the JSON array.
-        const content = messages[1].content
-        const texts = JSON.parse(content.slice(content.indexOf('[')))
+        // Single-message Hy-MT2 prompt: the JSON payload is the first line after
+        // the ### Source Data marker (JSON.stringify emits no newlines).
+        const content = messages[0].content
+        const marker = '### Source Data\n'
+        const texts = JSON.parse(content.slice(content.indexOf(marker) + marker.length).split('\n')[0])
         res.setHeader('content-type', 'application/json')
         res.end(
           JSON.stringify({ choices: [{ message: { role: 'assistant', content: JSON.stringify(texts.map(translate)) } }] }),

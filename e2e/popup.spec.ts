@@ -72,7 +72,7 @@ test('popup.html#settings deep-links into the settings view', async ({
   await popup.goto(`chrome-extension://${extensionId}/popup.html#settings`)
   await expect(popup.locator('#form')).toBeVisible()
   await expect(popup.locator('#view-main')).toBeHidden()
-  await expect(popup.locator('#customPrompt')).toHaveValue('')
+  await expect(popup.locator('#promptTemplate')).toHaveValue(/### Task/)
 })
 
 test('manifest has no options page', async ({ serviceWorker }) => {
