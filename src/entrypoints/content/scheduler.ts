@@ -3,6 +3,7 @@ import { SegmentRegistry } from '@/lib/applier'
 import { makeBatches, type QueueItem } from '@/lib/batcher'
 import type { PageStatus, WorkerResponses } from '@/lib/messages'
 import { getSettings } from '@/lib/settings'
+import { DONE_ATTR, DONE_VALUE, PENDING_ATTR } from '@/lib/marks'
 import { clearPending, hideOfflineToast, markPending, showOfflineToast } from './ui'
 
 const NEAR_VIEWPORT_MARGIN = '400px'
@@ -61,7 +62,7 @@ export class TranslationSession {
           // would create phantom fragment segments. Skip anything inside — or that
           // is — an already-translated (data-llmt) or in-flight (data-llmt-pending)
           // block; only genuinely new page content reaches collect().
-          if (el.closest('[data-llmt], [data-llmt-pending]')) continue
+          if (el.closest(`[${DONE_ATTR}], [${PENDING_ATTR}]`)) continue
           this.enqueue(this.registry.collect(el))
         }
       }
@@ -78,7 +79,7 @@ export class TranslationSession {
       for (const m of mutations) {
         const el = m.target as Element
         if (
-          el.getAttribute('data-llmt') === 'done' &&
+          el.getAttribute(DONE_ATTR) === DONE_VALUE &&
           el.hasAttribute('is-empty') &&
           el.hasChildNodes()
         ) {
@@ -103,7 +104,7 @@ export class TranslationSession {
           m.target.nodeType === Node.ELEMENT_NODE
             ? (m.target as Element)
             : m.target.parentElement
-        const block = start?.closest('[data-llmt="done"]')
+        const block = start?.closest(`[${DONE_ATTR}="${DONE_VALUE}"]`)
         if (block) dirty.add(block)
       }
       for (const block of dirty) this.registry.reconcile(block)
