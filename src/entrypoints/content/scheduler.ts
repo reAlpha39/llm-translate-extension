@@ -26,14 +26,25 @@ export class TranslationSession {
 
     this.intersection = new IntersectionObserver(
       (entries) => {
+        let promoted = false
         for (const entry of entries) {
           if (!entry.isIntersecting) continue
           for (const [id, el] of this.blocks) {
-            if (el === entry.target) {
-              const item = this.queue.get(id)
-              if (item) this.queue.set(id, { ...item, priority: 0 })
-            }
+            if (el !== entry.target) continue
+            const item = this.queue.get(id)
+            if (!item || item.priority === 0) continue
+            this.queue.set(id, { ...item, priority: 0 })
+            markPending(el) // shimmer only once a block is near the viewport, never for parked ones
+            promoted = true
           }
+        }
+        // Intersection is the trigger to translate, not merely to reorder: off-screen
+        // blocks stay parked in the queue (priority 2, no LLM work) until they scroll
+        // near the viewport. This is what keeps a 13k-block page from firing ~1,300
+        // calls the instant translation starts.
+        if (promoted && this.state !== 'paused') {
+          this.state = 'translating'
+          void this.drainAll()
         }
       },
       { rootMargin: NEAR_VIEWPORT_MARGIN },
@@ -87,10 +98,11 @@ export class TranslationSession {
 
   private enqueue(records: { id: number; text: string; block: Element }[]): void {
     for (const record of records) {
+      // priority 2 = parked: queued and observed, but not translated (and not shimmering)
+      // until the IntersectionObserver promotes it on scroll. markPending happens there.
       this.queue.set(record.id, { id: record.id, text: record.text, priority: 2 })
       this.blocks.set(record.id, record.block)
       this.intersection?.observe(record.block)
-      markPending(record.block)
     }
   }
 
@@ -108,8 +120,8 @@ export class TranslationSession {
 
   /**
    * Drop queued blocks that left the DOM (live chat prunes old messages) so no
-   * LLM work is spent on them. Off-screen-but-connected blocks are untouched —
-   * whole-page translation queues below-the-fold content on purpose. In-flight
+   * LLM work is spent on them. Off-screen-but-connected blocks are kept parked
+   * in the queue (priority 2) until they scroll near the viewport. In-flight
    * batches were already deleted from the queue, so they are never swept.
    */
   private sweepDisconnected(): void {
@@ -128,7 +140,12 @@ export class TranslationSession {
     const settings = await getSettings()
     while (this.queue.size > 0 && this.state !== 'paused') {
       this.sweepDisconnected()
-      const [batch] = makeBatches([...this.queue.values()], {
+      // Only translate blocks promoted into (or near) the viewport. If the queue holds
+      // nothing but parked off-screen blocks, stop and wait — the IntersectionObserver
+      // re-triggers drainAll when one scrolls in.
+      const ready = [...this.queue.values()].filter((it) => it.priority === 0)
+      if (ready.length === 0) return
+      const [batch] = makeBatches(ready, {
         maxSegments: settings.maxSegments,
         maxChars: settings.maxChars,
       })

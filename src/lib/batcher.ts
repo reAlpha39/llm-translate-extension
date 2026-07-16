@@ -1,7 +1,7 @@
 export interface QueueItem {
   id: number
   text: string
-  priority: number // 0 visible, 1 near-viewport, 2 rest
+  priority: number // 0 = in/near viewport (translate now); 2 = parked off-screen (wait for scroll)
 }
 
 export interface BatchLimits {

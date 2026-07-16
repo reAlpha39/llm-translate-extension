@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>tall page</title>
+  </head>
+  <body>
+    <h1 id="top">top heading in the viewport</h1>
+    <!-- pushes #bottom far below the fold so the IntersectionObserver never sees it until scroll -->
+    <div style="height: 4000px"></div>
+    <p id="bottom">bottom paragraph far below the fold</p>
+  </body>
+</html>
