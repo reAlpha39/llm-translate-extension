@@ -1,24 +1,13 @@
-import { DONE_ATTR, DONE_VALUE, PENDING_ATTR } from '@/lib/marks'
+import { PENDING_ATTR } from '@/lib/marks'
 
-const STYLE_ID = 'llmt-style'
 const TOAST_ID = 'llmt-toast'
 
-export function ensureStyles(): void {
-  if (document.getElementById(STYLE_ID)) return
-  const style = document.createElement('style')
-  style.id = STYLE_ID
-  style.textContent = `
-    [${PENDING_ATTR}]:not([${DONE_ATTR}="${DONE_VALUE}"]) {
-      opacity: 0.55;
-      animation: llmt-pulse 1.2s ease-in-out infinite alternate;
-    }
-    @keyframes llmt-pulse { from { opacity: 0.55; } to { opacity: 0.85; } }
-  `
-  document.head.append(style)
-}
-
+// The loading shimmer is intentionally disabled: on infinite, fast-churning surfaces
+// (YouTube live chat) it produced perpetual visual noise. Blocks now translate silently
+// and swap in when ready. markPending still stamps PENDING_ATTR because the scheduler's
+// mutation observer uses it to skip re-collecting in-flight blocks — it just no longer
+// paints anything.
 export function markPending(el: Element): void {
-  ensureStyles()
   el.setAttribute(PENDING_ATTR, '')
 }
 

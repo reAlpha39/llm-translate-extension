@@ -36,7 +36,7 @@ export class TranslationSession {
             const item = this.queue.get(id)
             if (!item || item.priority === 0) continue
             this.queue.set(id, { ...item, priority: 0 })
-            markPending(el) // shimmer only once a block is near the viewport, never for parked ones
+            markPending(el) // mark in-flight only once near the viewport, never for parked ones
             promoted = true
           }
         }
