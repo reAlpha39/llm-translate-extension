@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing'
-import { MAX_PROMPT_TEMPLATE_CHARS, saveOptions } from '../src/lib/optionsSave'
+import { MAX_PROMPT_TEMPLATE_CHARS, parseExtraParams, saveOptions } from '../src/lib/optionsSave'
 import { DEFAULT_PROMPT_TEMPLATE } from '../src/lib/prompt'
 import { getSettings } from '../src/lib/settings'
 
@@ -89,5 +89,26 @@ describe('saveOptions', () => {
     const hasPermission = vi.fn()
     await saveOptions({ ...form, sourceLang: '   ' }, hasPermission)
     expect((await getSettings()).sourceLang).toBe('')
+  })
+})
+
+describe('parseExtraParams', () => {
+  it('returns {} for empty or whitespace-only input', () => {
+    expect(parseExtraParams('')).toEqual({})
+    expect(parseExtraParams('   ')).toEqual({})
+  })
+
+  it('parses a JSON object', () => {
+    expect(parseExtraParams('{"reasoning_effort":"low"}')).toEqual({ reasoning_effort: 'low' })
+  })
+
+  it('throws on invalid JSON', () => {
+    expect(() => parseExtraParams('{bad')).toThrow()
+  })
+
+  it('throws on non-object JSON (array, primitive, null)', () => {
+    expect(() => parseExtraParams('[1,2]')).toThrow()
+    expect(() => parseExtraParams('"x"')).toThrow()
+    expect(() => parseExtraParams('null')).toThrow()
   })
 })

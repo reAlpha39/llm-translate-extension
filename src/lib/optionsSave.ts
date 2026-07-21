@@ -2,6 +2,21 @@ import { needsPermission, normalizeEndpoint, originPattern } from '@/lib/endpoin
 import { validatePromptTemplate } from '@/lib/prompt'
 import { saveSettings } from '@/lib/settings'
 
+/**
+ * Parse the raw extra-params textarea into a request-body object.
+ * Empty/whitespace → {}. Throws on invalid JSON or anything that isn't a
+ * plain object (arrays, primitives, null), so the caller can reject it.
+ */
+export function parseExtraParams(text: string): Record<string, unknown> {
+  const trimmed = text.trim()
+  if (!trimmed) return {}
+  const parsed: unknown = JSON.parse(trimmed) // throws on invalid JSON
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('extra parameters must be a JSON object')
+  }
+  return parsed as Record<string, unknown>
+}
+
 export const MAX_PROMPT_TEMPLATE_CHARS = 8000
 
 export interface OptionsForm {
