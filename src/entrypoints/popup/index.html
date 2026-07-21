@@ -94,6 +94,10 @@
           <label class="grid gap-1 text-xs font-semibold">Batch size (characters)
             <input id="maxChars" type="number" class="field" min="200" max="10000" step="100" />
           </label>
+          <label class="grid gap-1 text-xs font-semibold">Extra request parameters (JSON)
+            <textarea id="extraParams" class="field font-mono" rows="4" maxlength="4000" placeholder='{"reasoning_effort":"low"}'></textarea>
+            <span class="hint">Merged into each request. Examples: <code>{"reasoning_effort":"low"}</code>, <code>{"think":false}</code> (Ollama), <code>{"chat_template_kwargs":{"enable_thinking":false}}</code> (Qwen). <code>model</code>, <code>messages</code>, and <code>stream</code> are managed by the extension.</span>
+          </label>
           <button type="submit" class="btn-primary justify-self-start px-6">Save</button>
           <p id="message"></p>
           <button type="button" id="grant" class="btn-grant hidden justify-self-start">Allow access</button>

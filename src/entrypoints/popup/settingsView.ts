@@ -72,6 +72,7 @@ export async function loadSettingsForm(): Promise<void> {
     el<HTMLInputElement>('maxSegments').value = String(settings.maxSegments)
     el<HTMLInputElement>('maxChars').value = String(settings.maxChars)
     el<HTMLTextAreaElement>('promptTemplate').value = settings.promptTemplate
+    el<HTMLTextAreaElement>('extraParams').value = settings.extraParams
     await syncGrantState(settings.endpoint)
     await refreshModels(settings.model)
   } catch (err) {
