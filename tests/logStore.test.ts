@@ -71,4 +71,26 @@ describe('logStore', () => {
     expect(getLogs().at(-1)).toMatchObject({ ok: false, status: 500 }) // failing ping is its own newest row
     expect(getLogs().at(-2)).toMatchObject({ ok: true, status: 200 }) // the prior ok ping was not overwritten
   })
+
+  it('logResult carries the ProviderError detail into the entry', () => {
+    logResult('translate', 'http://x:9', 'm', 8, {
+      ok: false,
+      error: { kind: 'bad-response', status: 200, detail: 'message.content is null (message keys: role, content)' },
+    })
+    expect(getLogs().at(-1)).toMatchObject({
+      ok: false,
+      error: 'bad-response',
+      status: 200,
+      detail: 'message.content is null (message keys: role, content)',
+    })
+  })
+
+  it('does not collapse two failures that differ only in detail', () => {
+    const fail = (detail: string) =>
+      logResult('translate', 'http://x:9', 'm', 1, { ok: false, error: { kind: 'bad-response', status: 200, detail } })
+    fail('reason A')
+    fail('reason B')
+    expect(getLogs().at(-1)).toMatchObject({ detail: 'reason B' })
+    expect(getLogs().at(-2)).toMatchObject({ detail: 'reason A' })
+  })
 })

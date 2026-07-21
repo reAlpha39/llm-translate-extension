@@ -58,5 +58,6 @@ export interface LogEntry {
   ok: boolean
   status: number | null // HTTP status when known
   ms: number // duration
-  error?: string // ProviderError.kind on failure ('timeout' | 'http' | 'unreachable' | 'forbidden')
+  error?: string // ProviderError.kind on failure ('timeout' | 'http' | 'unreachable' | 'forbidden' | 'bad-response')
+  detail?: string // failure specifics: response-body snippet, or why the response shape was rejected
 }

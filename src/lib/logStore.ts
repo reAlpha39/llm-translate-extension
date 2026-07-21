@@ -14,7 +14,8 @@ function sameCall(a: LogEntry, b: LogEntry): boolean {
     a.status === b.status &&
     a.model === b.model &&
     a.endpoint === b.endpoint &&
-    a.error === b.error
+    a.error === b.error &&
+    a.detail === b.detail
   )
 }
 
@@ -50,5 +51,6 @@ export function logResult(
     ok: result.ok,
     status: result.ok ? 200 : (result.error.status ?? null),
     error: result.ok ? undefined : result.error.kind,
+    detail: result.ok ? undefined : result.error.detail,
   })
 }

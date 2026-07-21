@@ -77,12 +77,25 @@ describe('chatBatch', () => {
     expect(await chatBatch(endpoint, 'm', messages)).toEqual({ ok: false, error: { kind: 'forbidden', status: 403 } })
   })
 
-  it('maps other HTTP errors with status (model missing → 404)', async () => {
+  it('maps other HTTP errors with status and surfaces the response body (model missing → 404)', async () => {
     const endpoint = await serve((_req, res) => {
       res.statusCode = 404
       res.end('model not found')
     })
-    expect(await chatBatch(endpoint, 'missing', messages)).toEqual({ ok: false, error: { kind: 'http', status: 404 } })
+    expect(await chatBatch(endpoint, 'missing', messages)).toEqual({
+      ok: false,
+      error: { kind: 'http', status: 404, detail: 'model not found' },
+    })
+  })
+
+  it("surfaces the provider's error message from an HTTP-error body", async () => {
+    const endpoint = await serve((_req, res) => {
+      res.statusCode = 400
+      res.end('{"error":{"message":"model not loaded"}}')
+    })
+    const result = await chatBatch(endpoint, 'm', messages)
+    expect(result).toMatchObject({ ok: false, error: { kind: 'http', status: 400 } })
+    expect((result as { error: { detail: string } }).error.detail).toContain('model not loaded')
   })
 
   it('maps connection refused to unreachable', async () => {
@@ -96,14 +109,35 @@ describe('chatBatch', () => {
     expect(await chatBatch(endpoint, 'm', messages, undefined, 200)).toEqual({ ok: false, error: { kind: 'timeout' } })
   })
 
-  it('garbage response body → http 200 (parser upstream rejects it)', async () => {
+  it('garbage response body → bad-response (parser upstream rejects it)', async () => {
     const endpoint = await serve((_req, res) => res.end('<<<not json>>>'))
-    expect(await chatBatch(endpoint, 'm', messages)).toEqual({ ok: false, error: { kind: 'http', status: 200 } })
+    expect(await chatBatch(endpoint, 'm', messages)).toEqual({
+      ok: false,
+      error: { kind: 'bad-response', status: 200, detail: 'response body was not valid JSON' },
+    })
   })
 
-  it('non-string choices content → http 200', async () => {
+  it('non-string choices content → bad-response naming the shape', async () => {
     const endpoint = await serve((_req, res) => res.end(JSON.stringify({ choices: [{ message: { content: 42 } }] })))
-    expect(await chatBatch(endpoint, 'm', messages)).toEqual({ ok: false, error: { kind: 'http', status: 200 } })
+    expect(await chatBatch(endpoint, 'm', messages)).toEqual({
+      ok: false,
+      error: { kind: 'bad-response', status: 200, detail: 'message.content is number (message keys: content)' },
+    })
+  })
+
+  it('content:null (reasoning-style model like hy3) → bad-response naming content:null and the other message keys', async () => {
+    const endpoint = await serve((_req, res) =>
+      res.end(
+        JSON.stringify({
+          choices: [{ message: { role: 'assistant', content: null, reasoning_content: 'thinking…' } }],
+        }),
+      ),
+    )
+    const result = await chatBatch(endpoint, 'tencent/hy3-preview', messages)
+    expect(result).toMatchObject({ ok: false, error: { kind: 'bad-response', status: 200 } })
+    const { detail } = (result as { error: { detail: string } }).error
+    expect(detail).toContain('message.content is null')
+    expect(detail).toContain('reasoning_content') // reveals where the text actually went
   })
 })
 
@@ -126,9 +160,12 @@ describe('listModels', () => {
     expect(auth).toBe('Bearer sk-secret')
   })
 
-  it('non-array data → http 200', async () => {
+  it('non-array data → bad-response with the body snippet', async () => {
     const endpoint = await serve((_req, res) => res.end(JSON.stringify({ data: 'nope' })))
-    expect(await listModels(endpoint)).toEqual({ ok: false, error: { kind: 'http', status: 200 } })
+    expect(await listModels(endpoint)).toEqual({
+      ok: false,
+      error: { kind: 'bad-response', status: 200, detail: 'no data[] array in /v1/models: {"data":"nope"}' },
+    })
   })
 
   it('maps failures like chatBatch', async () => {

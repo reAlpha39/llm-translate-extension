@@ -145,7 +145,7 @@ function logEntryLine(e: LogEntry): HTMLLIElement {
   const mark = e.ok ? '✓' : '✗'
   const detail = e.ok
     ? `${e.ms}ms${e.model ? ` · ${e.model}` : ''}`
-    : `${e.error ?? 'error'}${e.status ? ` ${e.status}` : ''}${e.model ? ` · ${e.model}` : ''}`
+    : `${e.error ?? 'error'}${e.status ? ` ${e.status}` : ''}${e.model ? ` · ${e.model}` : ''}${e.detail ? ` — ${e.detail}` : ''}`
   li.textContent = `${time}  ${e.kind} ${mark} ${detail}`
   li.className = e.ok ? 'ok' : 'fail'
   return li

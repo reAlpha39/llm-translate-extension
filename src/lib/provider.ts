@@ -1,8 +1,12 @@
 import type { ChatMessage } from './prompt'
 
 export interface ProviderError {
-  kind: 'unreachable' | 'forbidden' | 'timeout' | 'http'
+  // 'http' = a real non-2xx status; 'bad-response' = a 2xx whose body we couldn't
+  // use (not JSON, or missing the expected shape — e.g. no string message.content).
+  kind: 'unreachable' | 'forbidden' | 'timeout' | 'http' | 'bad-response'
   status?: number
+  /** Human-readable specifics for the log: response-body snippet, or why the shape was rejected. */
+  detail?: string
 }
 
 type Result<T> = { ok: true } & T | { ok: false; error: ProviderError }
@@ -24,12 +28,26 @@ async function request(url: string, init: RequestInit, timeoutMs: number): Promi
   // 401 (bad/missing key) and 403 (origin/permission) both mean "provider rejected us" →
   // the paused, retryable state, never a silent skip.
   if (res.status === 401 || res.status === 403) return { ok: false, error: { kind: 'forbidden', status: res.status } }
-  if (!res.ok) return { ok: false, error: { kind: 'http', status: res.status } }
+  if (!res.ok) {
+    // Providers put their error message in the body (e.g. LM Studio "model not loaded",
+    // an OpenAI-style {error:{message}}); surface a snippet so the log explains the failure.
+    const detail = await res.text().then((t) => snippet(t)).catch(() => undefined)
+    return { ok: false, error: { kind: 'http', status: res.status, detail } }
+  }
   try {
     return { ok: true, body: await res.json() }
   } catch {
-    return { ok: false, error: { kind: 'http', status: res.status } }
+    return { ok: false, error: { kind: 'bad-response', status: res.status, detail: 'response body was not valid JSON' } }
   }
+}
+
+const SNIPPET_MAX = 200
+
+/** Trim and cap a raw string for a log detail; undefined if empty. */
+function snippet(text: string): string | undefined {
+  const trimmed = text.trim()
+  if (!trimmed) return undefined
+  return trimmed.length > SNIPPET_MAX ? `${trimmed.slice(0, SNIPPET_MAX)}…` : trimmed
 }
 
 export async function chatBatch(
@@ -58,9 +76,26 @@ export async function chatBatch(
     timeoutMs,
   )
   if (!result.ok) return result
-  const content = (result.body as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]?.message?.content
-  if (typeof content !== 'string') return { ok: false, error: { kind: 'http', status: 200 } }
+  const message = (result.body as { choices?: { message?: Record<string, unknown> }[] })?.choices?.[0]?.message
+  const content = message?.content
+  if (typeof content !== 'string') {
+    // 200 + valid JSON, but no usable text. Reasoning/preview models (e.g. hy3) often
+    // return content:null with the text under reasoning_content, or content as an
+    // array of parts. Report the actual shape so it's fixable, not just "http 200".
+    return { ok: false, error: { kind: 'bad-response', status: 200, detail: describeMissingContent(result.body, message) } }
+  }
   return { ok: true, content }
+}
+
+/** Explain why a 2xx chat response had no string content, naming the actual shape. */
+function describeMissingContent(body: unknown, message: Record<string, unknown> | undefined): string {
+  if (!Array.isArray((body as { choices?: unknown }).choices)) {
+    return `no choices[] in response: ${snippet(JSON.stringify(body)) ?? 'empty'}`
+  }
+  if (!message) return 'choices[0] has no message object'
+  const content = message.content
+  const type = content === null ? 'null' : Array.isArray(content) ? 'array' : typeof content
+  return `message.content is ${type} (message keys: ${Object.keys(message).join(', ') || 'none'})`
 }
 
 export async function listModels(
@@ -71,6 +106,8 @@ export async function listModels(
   const result = await request(`${endpoint}/v1/models`, { method: 'GET', headers: authHeaders(apiKey) }, timeoutMs)
   if (!result.ok) return result
   const data = (result.body as { data?: { id?: unknown }[] })?.data
-  if (!Array.isArray(data)) return { ok: false, error: { kind: 'http', status: 200 } }
+  if (!Array.isArray(data)) {
+    return { ok: false, error: { kind: 'bad-response', status: 200, detail: `no data[] array in /v1/models: ${snippet(JSON.stringify(result.body)) ?? 'empty'}` } }
+  }
   return { ok: true, models: data.map((m) => String(m.id)) }
 }
