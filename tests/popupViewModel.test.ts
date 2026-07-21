@@ -13,6 +13,7 @@ const settings = (over: Partial<Settings> = {}): Settings => ({
   maxSegments: 10,
   maxChars: 1500,
   promptTemplate: DEFAULT_PROMPT_TEMPLATE,
+  extraParams: '',
   ...over,
 })
 

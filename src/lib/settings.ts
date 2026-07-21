@@ -13,6 +13,7 @@ export interface Settings {
   maxSegments: number
   maxChars: number
   promptTemplate: string
+  extraParams: string
 }
 
 function defaultTargetLang(): string {
@@ -34,6 +35,7 @@ function defaults(): Settings {
     maxSegments: 10,
     maxChars: 1500,
     promptTemplate: DEFAULT_PROMPT_TEMPLATE,
+    extraParams: '',
   }
 }
 

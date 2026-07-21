@@ -79,3 +79,10 @@ describe('settings sourceLang', () => {
     expect((await getSettings()).sourceLang).toBe('ja')
   })
 })
+
+describe('settings extraParams', () => {
+  it('defaults extraParams to an empty string', async () => {
+    const s = await getSettings()
+    expect(s.extraParams).toBe('')
+  })
+})

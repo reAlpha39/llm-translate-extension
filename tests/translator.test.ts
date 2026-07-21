@@ -16,6 +16,7 @@ const settings: Settings = {
   maxSegments: 10,
   maxChars: 1500,
   promptTemplate: DEFAULT_PROMPT_TEMPLATE,
+  extraParams: '',
 }
 
 /** Extract the source-text array from Hy-MT2's single-message prompt (### Source Data section). */
