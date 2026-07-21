@@ -5,6 +5,7 @@ import { chatBatch } from './provider'
 import { buildMessages, parseResponse } from './prompt'
 import type { Settings } from './settings'
 import { validateTokens } from './placeholder'
+import { parseExtraParams } from './optionsSave'
 
 export interface TranslatorDeps {
   settings: Settings
@@ -44,6 +45,15 @@ export async function translateSegments(
     return { results: segments.map((s) => ({ id: s.id, translated: null })), providerDown: false }
   }
 
+  // Validated at save time; a corrupt stored value must degrade to {} rather than
+  // crash every translation.
+  let extraParams: Record<string, unknown> = {}
+  try {
+    extraParams = parseExtraParams(settings.extraParams)
+  } catch {
+    extraParams = {}
+  }
+
   const results = new Map<number, string | null>()
   let providerDown = false
 
@@ -51,7 +61,7 @@ export async function translateSegments(
   const misses: SegmentPayload[] = []
   for (const seg of segments) {
     const hit = await cache.get(
-      await cacheKey(model, settings.targetLang, seg.text, settings.promptTemplate, settings.sourceLang),
+      await cacheKey(model, settings.targetLang, seg.text, settings.promptTemplate, settings.sourceLang, settings.extraParams),
     )
     if (hit !== undefined) results.set(seg.id, hit)
     else misses.push(seg)
@@ -69,6 +79,8 @@ export async function translateSegments(
         model,
         buildMessages(texts, settings.targetLang, settings.promptTemplate, corrective, settings.sourceLang),
         settings.apiKey,
+        undefined,
+        extraParams,
       ),
     )
 
@@ -91,7 +103,7 @@ export async function translateSegments(
         if (validateTokens(seg.text, parsed[i])) {
           results.set(seg.id, parsed[i])
           await cache.set(
-            await cacheKey(model, settings.targetLang, seg.text, settings.promptTemplate, settings.sourceLang),
+            await cacheKey(model, settings.targetLang, seg.text, settings.promptTemplate, settings.sourceLang, settings.extraParams),
             parsed[i],
           )
         } else {

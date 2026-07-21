@@ -246,4 +246,38 @@ describe('translateSegments', () => {
     )
     expect(chat).toHaveBeenCalledTimes(2) // same text, different source lang → cache miss
   })
+
+  it('passes parsed extraParams to the provider (arg index 5)', async () => {
+    const chat = vi.fn(
+      async (_e: string, _m: string, _messages: { content: string }[], _apiKey?: string, _timeoutMs?: number, extraParams?: Record<string, unknown>) => ({
+        ok: true as const,
+        content: '["ES:hi"]',
+      }),
+    )
+    const d: TranslatorDeps = {
+      settings: { ...settings, extraParams: '{"reasoning_effort":"low"}' },
+      cache: new TranslationCache(10),
+      chat,
+    }
+    await translateSegments([{ id: 1, text: 'hi' }], d)
+    expect(chat).toHaveBeenCalledTimes(1)
+    expect(chat.mock.calls[0][5]).toEqual({ reasoning_effort: 'low' })
+  })
+
+  it('degrades a corrupt stored extraParams to {} instead of throwing', async () => {
+    const chat = vi.fn(
+      async (_e: string, _m: string, _messages: { content: string }[], _apiKey?: string, _timeoutMs?: number, extraParams?: Record<string, unknown>) => ({
+        ok: true as const,
+        content: '["ES:hi"]',
+      }),
+    )
+    const d: TranslatorDeps = {
+      settings: { ...settings, extraParams: '{bad json' },
+      cache: new TranslationCache(10),
+      chat,
+    }
+    const { providerDown } = await translateSegments([{ id: 1, text: 'hi' }], d)
+    expect(providerDown).toBe(false)
+    expect(chat.mock.calls[0][5]).toEqual({})
+  })
 })

@@ -18,9 +18,9 @@ export default defineBackground(() => {
     logResult('ping', endpoint, null, Date.now() - t0, result)
     return result
   }
-  const loggedChat: typeof chatBatch = async (endpoint, model, messages, apiKey, timeoutMs) => {
+  const loggedChat: typeof chatBatch = async (endpoint, model, messages, apiKey, timeoutMs, extraParams) => {
     const t0 = Date.now()
-    const result = await chatBatch(endpoint, model, messages, apiKey, timeoutMs)
+    const result = await chatBatch(endpoint, model, messages, apiKey, timeoutMs, extraParams)
     logResult('translate', endpoint, model, Date.now() - t0, result)
     return result
   }
