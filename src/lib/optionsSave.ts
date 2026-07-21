@@ -18,6 +18,7 @@ export function parseExtraParams(text: string): Record<string, unknown> {
 }
 
 export const MAX_PROMPT_TEMPLATE_CHARS = 8000
+export const MAX_EXTRA_PARAMS_CHARS = 4000
 
 export interface OptionsForm {
   endpoint: string
@@ -28,6 +29,7 @@ export interface OptionsForm {
   maxSegments: number
   maxChars: number
   promptTemplate: string
+  extraParams: string
 }
 
 export type SaveResult =
@@ -54,6 +56,20 @@ export async function saveOptions(
   if (!templateCheck.ok) {
     return { ok: false, error: templateCheck.error }
   }
+  const extraParams = form.extraParams.trim()
+  if (extraParams.length > MAX_EXTRA_PARAMS_CHARS) {
+    return { ok: false, error: `Extra parameters must be under ${MAX_EXTRA_PARAMS_CHARS} characters` }
+  }
+  let parsedExtra: Record<string, unknown>
+  try {
+    parsedExtra = parseExtraParams(extraParams)
+  } catch {
+    return { ok: false, error: 'Extra parameters must be a JSON object, e.g. {"reasoning_effort":"low"}' }
+  }
+  const managed = ['model', 'messages', 'stream'].filter((k) => k in parsedExtra)
+  if (managed.length) {
+    return { ok: false, error: `Remove managed key(s) from extra parameters: ${managed.join(', ')}` }
+  }
   await saveSettings({
     endpoint,
     apiKey: form.apiKey.trim(),
@@ -63,6 +79,7 @@ export async function saveOptions(
     maxSegments: form.maxSegments,
     maxChars: form.maxChars,
     promptTemplate,
+    extraParams,
   })
   if (needsPermission(endpoint) && !(await hasPermission(originPattern(endpoint)))) {
     return { ok: true, needsGrant: true, pattern: originPattern(endpoint) }

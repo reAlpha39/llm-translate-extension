@@ -131,6 +131,7 @@ export function initSettingsForm(): void {
           maxSegments: Number(el<HTMLInputElement>('maxSegments').value) || 10,
           maxChars: Number(el<HTMLInputElement>('maxChars').value) || 1500,
           promptTemplate: el<HTMLTextAreaElement>('promptTemplate').value,
+          extraParams: el<HTMLTextAreaElement>('extraParams').value,
         },
         (pattern) => browser.permissions.contains({ origins: [pattern] }),
       )

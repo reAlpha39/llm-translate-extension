@@ -15,6 +15,7 @@ const form = {
   maxSegments: 8,
   maxChars: 1200,
   promptTemplate: DEFAULT_PROMPT_TEMPLATE,
+  extraParams: '',
 }
 
 describe('saveOptions', () => {
@@ -89,6 +90,34 @@ describe('saveOptions', () => {
     const hasPermission = vi.fn()
     await saveOptions({ ...form, sourceLang: '   ' }, hasPermission)
     expect((await getSettings()).sourceLang).toBe('')
+  })
+
+  it('persists a valid extraParams JSON object', async () => {
+    const result = await saveOptions({ ...form, extraParams: '{"reasoning_effort":"low"}' }, vi.fn())
+    expect(result).toEqual({ ok: true, needsGrant: false })
+    expect((await getSettings()).extraParams).toBe('{"reasoning_effort":"low"}')
+  })
+
+  it('persists empty/whitespace extraParams as an empty string', async () => {
+    const result = await saveOptions({ ...form, extraParams: '   ' }, vi.fn())
+    expect(result.ok).toBe(true)
+    expect((await getSettings()).extraParams).toBe('')
+  })
+
+  it('rejects invalid extraParams JSON without saving', async () => {
+    const result = await saveOptions({ ...form, extraParams: '{bad' }, vi.fn())
+    expect(result.ok).toBe(false)
+    expect((await getSettings()).model).toBeNull() // nothing persisted
+  })
+
+  it('rejects a non-object extraParams (array)', async () => {
+    const result = await saveOptions({ ...form, extraParams: '[1,2]' }, vi.fn())
+    expect(result.ok).toBe(false)
+  })
+
+  it('rejects extraParams containing a managed key (model/messages/stream)', async () => {
+    const result = await saveOptions({ ...form, extraParams: '{"model":"x"}' }, vi.fn())
+    expect(result.ok).toBe(false)
   })
 })
 
