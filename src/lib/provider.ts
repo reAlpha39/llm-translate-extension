@@ -74,6 +74,7 @@ export async function chatBatch(
   messages: ChatMessage[],
   apiKey?: string,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  extraParams: Record<string, unknown> = {},
 ): Promise<Result<{ content: string }>> {
   const result = await request(
     `${endpoint}/v1/chat/completions`,
@@ -84,10 +85,15 @@ export async function chatBatch(
       // "must be 'json_schema' or 'text'") and no single value is portable across
       // OpenAI/Ollama/LM Studio/hosted. The array contract is enforced by the prompt,
       // parseResponse, and the corrective-retry path in translator.ts.
+      //
+      // Merge order: extraParams (the user's JSON) can override the default temperature
+      // and add provider knobs (reasoning_effort / think / enable_thinking / top_p / …),
+      // but model, messages, and stream are spread last so they always win.
       body: JSON.stringify({
+        temperature: 0,
+        ...extraParams,
         model,
         messages,
-        temperature: 0,
         stream: false,
       }),
     },

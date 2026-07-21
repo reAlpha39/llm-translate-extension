@@ -1,7 +1,7 @@
 // @vitest-environment node
 import http from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
-import { chatBatch, listModels } from '../src/lib/provider'
+import { chatBatch, DEFAULT_TIMEOUT_MS, listModels } from '../src/lib/provider'
 import { buildMessages, DEFAULT_PROMPT_TEMPLATE } from '../src/lib/prompt'
 
 let server: http.Server | undefined
@@ -121,6 +121,39 @@ describe('chatBatch', () => {
       /* never respond */
     })
     expect(await chatBatch(endpoint, 'm', messages, undefined, 200)).toEqual({ ok: false, error: { kind: 'timeout' } })
+  })
+
+  it('merges extraParams into the body; temperature is overridable', async () => {
+    let body = ''
+    const endpoint = await serve((req, res) => {
+      req.on('data', (c) => (body += c))
+      req.on('end', () => res.end(JSON.stringify({ choices: [{ message: { content: '["hola"]' } }] })))
+    })
+    await chatBatch(endpoint, 'm', messages, undefined, DEFAULT_TIMEOUT_MS, {
+      reasoning_effort: 'low',
+      temperature: 0.7,
+    })
+    const sent = JSON.parse(body)
+    expect(sent.reasoning_effort).toBe('low')
+    expect(sent.temperature).toBe(0.7) // user override wins over the default 0
+  })
+
+  it('never lets extraParams override model, messages, or stream', async () => {
+    let body = ''
+    const endpoint = await serve((req, res) => {
+      req.on('data', (c) => (body += c))
+      req.on('end', () => res.end(JSON.stringify({ choices: [{ message: { content: '["x"]' } }] })))
+    })
+    await chatBatch(endpoint, 'real-model', messages, undefined, DEFAULT_TIMEOUT_MS, {
+      model: 'evil',
+      messages: [{ role: 'user', content: 'evil' }],
+      stream: true,
+    })
+    const sent = JSON.parse(body)
+    expect(sent.model).toBe('real-model')
+    expect(sent.stream).toBe(false)
+    expect(sent.messages).toHaveLength(1)
+    expect(sent.messages[0].content).not.toBe('evil')
   })
 
   it('non-JSON 2xx body → bad-response with the raw body snippet (e.g. an SSE stream or error page)', async () => {
