@@ -43,6 +43,18 @@ describe('cacheKey', () => {
   it('source language separator prevents boundary collisions', async () => {
     expect(await cacheKey('m', 'es', 'x', 'yz', '')).not.toBe(await cacheKey('m', 'es', 'x', 'y', 'z'))
   })
+
+  it('differs by extraParams and is deterministic for equal extraParams', async () => {
+    const base = await cacheKey('m', 'es', 'hello')
+    expect(await cacheKey('m', 'es', 'hello', '', '', '{"reasoning_effort":"low"}')).not.toBe(base)
+    expect(await cacheKey('m', 'es', 'hello', '', '', '{"reasoning_effort":"low"}')).toBe(
+      await cacheKey('m', 'es', 'hello', '', '', '{"reasoning_effort":"low"}'),
+    )
+  })
+
+  it('extraParams separator prevents boundary collisions', async () => {
+    expect(await cacheKey('m', 'es', 'x', '', 'yz', '')).not.toBe(await cacheKey('m', 'es', 'x', '', 'y', 'z'))
+  })
 })
 
 describe('TranslationCache', () => {

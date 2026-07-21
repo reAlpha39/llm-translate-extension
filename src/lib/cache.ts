@@ -10,9 +10,10 @@ export async function cacheKey(
   text: string,
   promptTemplate = '',
   sourceLang = '',
+  extraParams = '',
 ): Promise<string> {
   const data = new TextEncoder().encode(
-    [model, targetLang, text, promptTemplate, sourceLang].join(SEP),
+    [model, targetLang, text, promptTemplate, sourceLang, extraParams].join(SEP),
   )
   const digest = await crypto.subtle.digest('SHA-256', data)
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
