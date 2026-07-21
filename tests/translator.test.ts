@@ -174,13 +174,15 @@ describe('translateSegments', () => {
   })
 
   it('passes settings.apiKey to chat as the 4th argument', async () => {
-    const chat = vi.fn(async (_e: string, _m: string, messages: { content: string }[]) => {
-      const texts = parseTexts(messages)
-      return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
-    })
+    const chat = vi.fn(
+      async (_e: string, _m: string, messages: { content: string }[], _apiKey?: string, _timeoutMs?: number, _extraParams?: Record<string, unknown>) => {
+        const texts = parseTexts(messages)
+        return { ok: true as const, content: JSON.stringify(texts.map((t) => `ES:${t}`)) }
+      },
+    )
     const keyed: Settings = { ...settings, apiKey: 'sk-abc' }
     await translateSegments([{ id: 1, text: 'hi' }], { settings: keyed, cache: new TranslationCache(10), chat })
-    expect(chat).toHaveBeenCalledWith('http://localhost:11434', 'llama3.2', expect.any(Array), 'sk-abc')
+    expect(chat.mock.calls[0][3]).toBe('sk-abc')
   })
 
   it('uses settings.promptTemplate to build the user message', async () => {
