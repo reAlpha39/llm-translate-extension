@@ -57,7 +57,8 @@
             <span class="hint">Only needed for hosted providers (OpenRouter, Groq, OpenAI). Sent as a Bearer token.</span>
           </label>
           <label class="grid gap-1 text-xs font-semibold">Model
-            <select id="model" class="field"></select>
+            <input id="model" class="field" list="models" placeholder="type to search models" autocomplete="off" />
+            <datalist id="models"></datalist>
             <span class="hint" id="model-hint"></span>
           </label>
           <label class="grid gap-1 text-xs font-semibold">Source language (optional)
