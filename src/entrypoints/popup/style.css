@@ -91,6 +91,19 @@
     display: grid;
     gap: 10px;
   }
+  #view-settings > header,
+  #view-logs > header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    /* full-bleed over main's 16px padding, restore the inset internally */
+    margin: -16px -16px 0;
+    padding: 16px 16px 10px;
+    /* frosted bar so scrolled form content doesn't bleed through */
+    background: var(--glass);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--divider);
+  }
   .btn-primary {
     border: 0;
     border-radius: 9999px;
