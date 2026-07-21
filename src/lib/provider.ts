@@ -28,16 +28,23 @@ async function request(url: string, init: RequestInit, timeoutMs: number): Promi
   // 401 (bad/missing key) and 403 (origin/permission) both mean "provider rejected us" →
   // the paused, retryable state, never a silent skip.
   if (res.status === 401 || res.status === 403) return { ok: false, error: { kind: 'forbidden', status: res.status } }
+  // Read the body once as text so we can show it whether it's an error page or unparseable.
+  const text = await res.text().catch(() => '')
   if (!res.ok) {
     // Providers put their error message in the body (e.g. LM Studio "model not loaded",
     // an OpenAI-style {error:{message}}); surface a snippet so the log explains the failure.
-    const detail = await res.text().then((t) => snippet(t)).catch(() => undefined)
-    return { ok: false, error: { kind: 'http', status: res.status, detail } }
+    return { ok: false, error: { kind: 'http', status: res.status, detail: snippet(text) } }
   }
   try {
-    return { ok: true, body: await res.json() }
+    return { ok: true, body: JSON.parse(text) }
   } catch {
-    return { ok: false, error: { kind: 'bad-response', status: res.status, detail: 'response body was not valid JSON' } }
+    // A 2xx that isn't JSON: commonly an SSE stream (the endpoint ignored stream:false,
+    // so the body is `data: {…}` lines), an HTML gateway/error page, a BOM-prefixed body,
+    // or plain text. Show what actually came back so it's diagnosable.
+    return {
+      ok: false,
+      error: { kind: 'bad-response', status: res.status, detail: `response was not JSON: ${snippet(text) ?? '(empty body)'}` },
+    }
   }
 }
 

@@ -109,12 +109,13 @@ describe('chatBatch', () => {
     expect(await chatBatch(endpoint, 'm', messages, undefined, 200)).toEqual({ ok: false, error: { kind: 'timeout' } })
   })
 
-  it('garbage response body → bad-response (parser upstream rejects it)', async () => {
-    const endpoint = await serve((_req, res) => res.end('<<<not json>>>'))
-    expect(await chatBatch(endpoint, 'm', messages)).toEqual({
-      ok: false,
-      error: { kind: 'bad-response', status: 200, detail: 'response body was not valid JSON' },
-    })
+  it('non-JSON 2xx body → bad-response with the raw body snippet (e.g. an SSE stream or error page)', async () => {
+    const endpoint = await serve((_req, res) => res.end('data: {"choices":[]}\n\ndata: [DONE]\n\n'))
+    const result = await chatBatch(endpoint, 'm', messages)
+    expect(result).toMatchObject({ ok: false, error: { kind: 'bad-response', status: 200 } })
+    const { detail } = (result as { error: { detail: string } }).error
+    expect(detail).toContain('response was not JSON')
+    expect(detail).toContain('data:') // the actual body is shown, revealing it was an SSE stream
   })
 
   it('non-string choices content → bad-response naming the shape', async () => {
