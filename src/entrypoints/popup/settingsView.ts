@@ -14,19 +14,20 @@ let grantPattern = ''
 
 async function refreshModels(selected: string | null): Promise<void> {
   const { models }: WorkerResponses['listModels'] = await browser.runtime.sendMessage({ type: 'listModels' })
-  const select = el<HTMLSelectElement>('model')
-  select.replaceChildren(
+  el('models').replaceChildren(
     ...models.map((name) => {
       const option = document.createElement('option')
       option.value = name
-      option.textContent = name
       return option
     }),
   )
   el('model-hint').textContent = models.length
     ? 'Models come from /v1/models on the configured endpoint.'
     : 'No models found — is LM Studio or Ollama running on this endpoint?'
-  if (selected && models.includes(selected)) select.value = selected
+  // Always show the stored/typed model, even if it's not in the fetched list
+  // (hosted providers paginate /v1/models). A missing model is caught downstream
+  // by the popup's section-model-missing card.
+  el<HTMLInputElement>('model').value = selected ?? ''
 }
 
 function showGrant(pattern: string): void {
@@ -96,7 +97,7 @@ async function onGrantClick(): Promise<void> {
       hideGrant()
       message.className = 'ok'
       message.textContent = 'Access granted.'
-      await refreshModels(el<HTMLSelectElement>('model').value || null)
+      await refreshModels(el<HTMLInputElement>('model').value || null)
     } else {
       message.className = 'error'
       message.textContent = 'Permission declined — translations to this endpoint will fail until granted.'
@@ -123,7 +124,7 @@ export function initSettingsForm(): void {
           endpoint: el<HTMLInputElement>('endpoint').value,
           apiKey: el<HTMLInputElement>('apiKey').value,
           // Select may still be empty while /v1/models loads — keep the stored model.
-          model: el<HTMLSelectElement>('model').value || (await getSettings()).model,
+          model: el<HTMLInputElement>('model').value || (await getSettings()).model,
           sourceLang: el<HTMLInputElement>('sourceLang').value,
           targetLang: el<HTMLInputElement>('targetLang').value,
           maxSegments: Number(el<HTMLInputElement>('maxSegments').value) || 10,
@@ -146,7 +147,7 @@ export function initSettingsForm(): void {
         message.className = 'ok'
         message.textContent = 'Saved.'
       }
-      await refreshModels(el<HTMLSelectElement>('model').value || null) // reflect new endpoint
+      await refreshModels(el<HTMLInputElement>('model').value || null) // reflect new endpoint
     } catch (err) {
       console.debug('[llmt] settings save failed', err)
       message.className = 'error'

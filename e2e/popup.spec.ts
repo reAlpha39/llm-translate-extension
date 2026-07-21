@@ -104,3 +104,28 @@ test('non-default endpoint saves immediately and surfaces the grant button', asy
   await expect(popup.locator('#grant')).toBeVisible()
   await expect(popup.locator('#message')).toContainText('Allow access')
 })
+
+test('model field is a searchable input backed by a populated datalist', async ({
+  context,
+  serviceWorker,
+  extensionId,
+}) => {
+  await seedSettings(serviceWorker)
+  const popup = await context.newPage()
+  await popup.goto(`chrome-extension://${extensionId}/popup.html#settings`)
+  await expect(popup.locator('#form')).toBeVisible()
+
+  // The stored model is shown in the field.
+  await expect(popup.locator('#model')).toHaveValue('fake-model:latest')
+
+  // The datalist is populated from /v1/models — this is what makes it searchable.
+  await expect(popup.locator('#models > option')).toHaveCount(1)
+  await expect(popup.locator('#models > option').first()).toHaveAttribute('value', 'fake-model:latest')
+
+  // Free text is accepted (a <select> would reject .fill): hosted-provider models
+  // absent from the fetched list can still be entered, and survive a save round-trip.
+  await popup.fill('#model', 'anthropic/claude-3.5-sonnet')
+  await popup.click('button[type=submit]')
+  await expect(popup.locator('#message')).toHaveText('Saved.')
+  await expect(popup.locator('#model')).toHaveValue('anthropic/claude-3.5-sonnet')
+})
