@@ -19,6 +19,12 @@ test('popup drives translate/revert and shows counts', async ({ context, service
   // by the segmenter (not counted). A phantom re-collection would push these numbers up.
   await expect(popup.locator('#counts')).toHaveText(/^3 \/ 3 translated · 0 skipped$/)
 
+  // Once the run reaches 'done', the button must return to its resting state —
+  // no stuck spinner (cf. the shimmer-stuck history in this repo).
+  await expect(popup.locator('#translate')).toBeEnabled()
+  await expect(popup.locator('#translate')).toHaveText('Translate page')
+  await expect(popup.locator('#translate')).not.toHaveClass(/is-loading/)
+
   await popup.locator('#revert').click()
   await expect(page.locator('h1')).toHaveText('welcome to the fixture')
 

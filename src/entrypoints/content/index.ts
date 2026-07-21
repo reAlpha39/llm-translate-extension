@@ -44,6 +44,9 @@ export default defineContentScript({
           session.revert()
           if (isTopFrame) reportTabTranslating(false)
           return Promise.resolve({ ok: true })
+        case 'retry':
+          session.retry()
+          return Promise.resolve({ ok: true })
         case 'getPageStatus':
           return Promise.resolve(session.status())
         case 'urlChanged':

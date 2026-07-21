@@ -187,4 +187,36 @@
   #message.error {
     color: var(--error);
   }
+  #log-list li.ok {
+    color: var(--muted);
+  }
+  #log-list li.fail {
+    color: var(--error);
+  }
+  .btn-primary:disabled {
+    opacity: 0.7;
+    cursor: default;
+  }
+  .btn-primary.is-loading::before {
+    content: "";
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-right: 0.5em;
+    vertical-align: -0.1em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn-primary.is-loading::before {
+      animation: none;
+    }
+  }
 }

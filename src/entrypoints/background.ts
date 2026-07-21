@@ -3,6 +3,7 @@ import { isAutoOrigin, setAutoOrigin } from '@/lib/autoRegistry'
 import { TranslationCache } from '@/lib/cache'
 import type { PingResult, WorkerRequest } from '@/lib/messages'
 import { chatBatch, listModels } from '@/lib/provider'
+import { getLogs, logResult } from '@/lib/logStore'
 import { getSettings } from '@/lib/settings'
 import { setTabTranslating, shouldAutoStart } from '@/lib/tabTranslating'
 import { translateSegments } from '@/lib/translator'
@@ -10,9 +11,23 @@ import { translateSegments } from '@/lib/translator'
 export default defineBackground(() => {
   const cache = new TranslationCache()
 
+  // Log at the composition boundary so provider.ts/translator.ts stay pure.
+  const loggedListModels = async (endpoint: string, apiKey?: string) => {
+    const t0 = Date.now()
+    const result = await listModels(endpoint, apiKey)
+    logResult('ping', endpoint, null, Date.now() - t0, result)
+    return result
+  }
+  const loggedChat: typeof chatBatch = async (endpoint, model, messages, apiKey, timeoutMs) => {
+    const t0 = Date.now()
+    const result = await chatBatch(endpoint, model, messages, apiKey, timeoutMs)
+    logResult('translate', endpoint, model, Date.now() - t0, result)
+    return result
+  }
+
   async function ping(): Promise<PingResult> {
     const settings = await getSettings()
-    const result = await listModels(settings.endpoint, settings.apiKey)
+    const result = await loggedListModels(settings.endpoint, settings.apiKey)
     if (!result.ok) {
       return { ok: false, status: result.error.status ?? null }
     }
@@ -27,15 +42,17 @@ export default defineBackground(() => {
     switch (message.type) {
       case 'translateSegments':
         return (async () =>
-          translateSegments(message.segments, { settings: await getSettings(), cache, chat: chatBatch }))()
+          translateSegments(message.segments, { settings: await getSettings(), cache, chat: loggedChat }))()
       case 'pingProvider':
         return ping()
       case 'listModels':
         return (async () => {
           const settings = await getSettings()
-          const r = await listModels(settings.endpoint, settings.apiKey)
+          const r = await loggedListModels(settings.endpoint, settings.apiKey)
           return { models: r.ok ? r.models : [] }
         })()
+      case 'getLogs':
+        return Promise.resolve({ entries: [...getLogs()] })
       case 'getAutoTranslate':
         return isAutoOrigin(message.origin).then((enabled) => ({ enabled }))
       case 'setAutoTranslate':

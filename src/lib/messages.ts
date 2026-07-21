@@ -13,6 +13,7 @@ export type WorkerRequest =
   | { type: 'translateSegments'; segments: SegmentPayload[] }
   | { type: 'pingProvider' }
   | { type: 'listModels' }
+  | { type: 'getLogs' }
   | { type: 'getAutoTranslate'; origin: string }
   | { type: 'setAutoTranslate'; origin: string; enabled: boolean }
   | { type: 'shouldAutoStart'; origin: string }
@@ -26,6 +27,7 @@ export interface WorkerResponses {
   translateSegments: { results: SegmentResult[]; providerDown: boolean }
   pingProvider: PingResult
   listModels: { models: string[] }
+  getLogs: { entries: LogEntry[] }
   getAutoTranslate: { enabled: boolean }
   setAutoTranslate: { ok: true }
   shouldAutoStart: { start: boolean }
@@ -36,6 +38,7 @@ export interface WorkerResponses {
 export type TabRequest =
   | { type: 'startTranslate' }
   | { type: 'revert' }
+  | { type: 'retry' }
   | { type: 'getPageStatus' }
   | { type: 'urlChanged' }
 
@@ -44,4 +47,16 @@ export interface PageStatus {
   translated: number
   skipped: number
   pending: number
+}
+
+/** One worker-side LLM call (ping or translate), for the popup Logs view. */
+export interface LogEntry {
+  ts: number // Date.now()
+  kind: 'ping' | 'translate'
+  endpoint: string
+  model: string | null // null for ping (listModels)
+  ok: boolean
+  status: number | null // HTTP status when known
+  ms: number // duration
+  error?: string // ProviderError.kind on failure ('timeout' | 'http' | 'unreachable' | 'forbidden')
 }

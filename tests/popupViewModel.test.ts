@@ -89,4 +89,42 @@ describe('popupViewModel', () => {
   it('null status (no content script in tab) behaves as idle', () => {
     expect(popupViewModel(up, settings(), null)).toMatchObject({ kind: 'ready', state: 'idle' })
   })
+
+  it('untranslatable tab → cannot-translate (tab), no retry', () => {
+    expect(popupViewModel(up, settings(), 'untranslatable')).toEqual({
+      kind: 'cannot-translate',
+      reason: 'tab',
+      canRetry: false,
+    })
+  })
+
+  it('untranslatable tab wins even when the provider is down', () => {
+    expect(popupViewModel({ ok: false, status: null }, settings(), 'untranslatable')).toMatchObject({
+      kind: 'cannot-translate',
+      reason: 'tab',
+    })
+  })
+
+  it('paused run → cannot-translate (failed) with retry', () => {
+    const status: PageStatus = { state: 'paused', translated: 4, skipped: 0, pending: 6 }
+    expect(popupViewModel(up, settings(), status)).toEqual({
+      kind: 'cannot-translate',
+      reason: 'failed',
+      canRetry: true,
+    })
+  })
+
+  it('done with nothing translated but some skipped → cannot-translate (failed), no retry', () => {
+    const status: PageStatus = { state: 'done', translated: 0, skipped: 2, pending: 0 }
+    expect(popupViewModel(up, settings(), status)).toEqual({
+      kind: 'cannot-translate',
+      reason: 'failed',
+      canRetry: false,
+    })
+  })
+
+  it('done with zero translated and zero skipped stays ready (empty page, not a failure)', () => {
+    const status: PageStatus = { state: 'done', translated: 0, skipped: 0, pending: 0 }
+    expect(popupViewModel(up, settings(), status)).toMatchObject({ kind: 'ready', state: 'done' })
+  })
 })

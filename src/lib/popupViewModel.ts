@@ -2,6 +2,7 @@ import type { PageStatus, PingResult } from './messages'
 import { DEFAULT_ENDPOINT, type Settings } from './settings'
 
 export type PopupView =
+  | { kind: 'cannot-translate'; reason: 'tab' | 'failed'; canRetry: boolean }
   | { kind: 'provider-down'; guidance: string[] }
   | { kind: 'no-model' }
   | { kind: 'model-missing'; model: string }
@@ -9,7 +10,15 @@ export type PopupView =
 
 const IDLE: PageStatus = { state: 'idle', translated: 0, skipped: 0, pending: 0 }
 
-export function popupViewModel(ping: PingResult, settings: Settings, status: PageStatus | null): PopupView {
+export function popupViewModel(
+  ping: PingResult,
+  settings: Settings,
+  status: PageStatus | 'untranslatable' | null,
+): PopupView {
+  // Page-level and terminal: a chrome://, PDF, or store tab can't be translated
+  // regardless of provider state, so this wins over provider-down.
+  if (status === 'untranslatable') return { kind: 'cannot-translate', reason: 'tab', canRetry: false }
+
   if (!ping.ok) {
     const guidance = [
       'Start your LLM server: launch LM Studio and enable its local server, or run `ollama serve`.',
@@ -33,6 +42,12 @@ export function popupViewModel(ping: PingResult, settings: Settings, status: Pag
   if (!ping.modelInstalled) return { kind: 'model-missing', model: settings.model }
 
   const s = status ?? IDLE
+  // Mid-run failure: the run paused (provider died) or finished with nothing usable.
+  if (s.state === 'paused') return { kind: 'cannot-translate', reason: 'failed', canRetry: true }
+  if (s.state === 'done' && s.translated === 0 && s.skipped > 0) {
+    return { kind: 'cannot-translate', reason: 'failed', canRetry: false }
+  }
+
   const total = s.translated + s.skipped + s.pending
   const countsLine =
     s.state === 'idle' ? '' : `${s.translated} / ${total} translated · ${s.skipped} skipped`
