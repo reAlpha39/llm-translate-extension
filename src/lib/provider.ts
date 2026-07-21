@@ -50,11 +50,22 @@ async function request(url: string, init: RequestInit, timeoutMs: number): Promi
 
 const SNIPPET_MAX = 200
 
-/** Trim and cap a raw string for a log detail; undefined if empty. */
+/**
+ * Trim and cap a raw response body for a log detail; undefined if empty.
+ * HTML error pages (an Express-style `<pre>Internal Server Error</pre>`, a proxy's
+ * gateway page) are reduced to their gist so the popup shows the message, not markup.
+ */
 function snippet(text: string): string | undefined {
-  const trimmed = text.trim()
-  if (!trimmed) return undefined
-  return trimmed.length > SNIPPET_MAX ? `${trimmed.slice(0, SNIPPET_MAX)}…` : trimmed
+  let s = text.trim()
+  if (!s) return undefined
+  const isHtml = /^<(!doctype\b|html\b|pre\b|\?xml)/i.test(s) || /<\/(html|body|pre|title)>/i.test(s)
+  if (isHtml) {
+    const pre = s.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i)?.[1]
+    const title = s.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
+    s = (pre ?? title ?? s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+  }
+  if (!s) return undefined
+  return s.length > SNIPPET_MAX ? `${s.slice(0, SNIPPET_MAX)}…` : s
 }
 
 export async function chatBatch(

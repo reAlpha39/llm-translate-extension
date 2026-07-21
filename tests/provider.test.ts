@@ -98,6 +98,20 @@ describe('chatBatch', () => {
     expect((result as { error: { detail: string } }).error.detail).toContain('model not loaded')
   })
 
+  it('reduces an HTML error page to its gist (Express-style 500)', async () => {
+    const endpoint = await serve((_req, res) => {
+      res.statusCode = 500
+      res.setHeader('content-type', 'text/html')
+      res.end(
+        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Internal Server Error</pre>\n</body>\n</html>\n',
+      )
+    })
+    expect(await chatBatch(endpoint, 'hy-mt2-1.8b@q4_k_m', messages)).toEqual({
+      ok: false,
+      error: { kind: 'http', status: 500, detail: 'Internal Server Error' },
+    })
+  })
+
   it('maps connection refused to unreachable', async () => {
     expect(await chatBatch('http://127.0.0.1:1', 'm', messages)).toEqual({ ok: false, error: { kind: 'unreachable' } })
   })
