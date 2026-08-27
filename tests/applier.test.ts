@@ -129,6 +129,85 @@ describe('loose-text wrappers (mixed content)', () => {
   })
 })
 
+describe('attribute segments (tooltips, placeholders, alt text)', () => {
+  // icon-only button: '+' is symbol-only, so the button yields no text block —
+  // its tooltip is the ONLY translatable thing on it. This is the reported bug's shape.
+  const ATTR_PAGE = '<p>Body</p><button title="Save changes">+</button><input placeholder="Search">'
+
+  beforeEach(() => {
+    document.body.innerHTML = ATTR_PAGE
+    registry = new SegmentRegistry()
+  })
+
+  it('collects attribute values as records carrying the attribute name', () => {
+    const records = registry.collect(document.body)
+    expect(records.map((r) => [r.attr, r.text])).toEqual([
+      [undefined, 'Body'],
+      ['title', 'Save changes'],
+      ['placeholder', 'Search'],
+    ])
+  })
+
+  it('applies a translation by setting the attribute, not replacing children', () => {
+    const [, title] = registry.collect(document.body)
+    expect(registry.apply(title.id, 'Guardar cambios')).toBe(true)
+    const btn = document.querySelector('button')!
+    expect(btn.getAttribute('title')).toBe('Guardar cambios')
+    expect(btn.textContent).toBe('+') // children untouched
+  })
+
+  it('never stamps data-llmt on an attribute host (would poison the text-block path)', () => {
+    const [, title] = registry.collect(document.body)
+    registry.apply(title.id, 'Guardar cambios')
+    expect(document.querySelector('button')!.hasAttribute('data-llmt')).toBe(false)
+  })
+
+  it('keeps the original attribute on a null translation and counts it skipped', () => {
+    const [, title] = registry.collect(document.body)
+    expect(registry.apply(title.id, null)).toBe(false)
+    expect(document.querySelector('button')!.getAttribute('title')).toBe('Save changes')
+    expect(registry.counts().skipped).toBe(1)
+  })
+
+  it('does not re-collect an already-known attribute, but picks up a new one', () => {
+    registry.collect(document.body)
+    document.querySelector('button')!.setAttribute('aria-x', 'noise')
+    expect(registry.collect(document.body)).toHaveLength(0)
+    document.body.insertAdjacentHTML('beforeend', '<img src="x.png" alt="A red bicycle">')
+    const fresh = registry.collect(document.body)
+    expect(fresh.map((r) => [r.attr, r.text])).toEqual([['alt', 'A red bicycle']])
+  })
+
+  it('tracks text and attributes on the same element independently', () => {
+    document.body.innerHTML = '<button title="Save changes">Save</button>'
+    const reg = new SegmentRegistry()
+    const records = reg.collect(document.body)
+    expect(records.map((r) => [r.attr, r.text])).toEqual([
+      [undefined, 'Save'],
+      ['title', 'Save changes'],
+    ])
+    reg.apply(records[0].id, 'Guardar')
+    reg.apply(records[1].id, 'Guardar cambios')
+    const btn = document.querySelector('button')!
+    expect(btn.textContent).toBe('Guardar')
+    expect(btn.getAttribute('title')).toBe('Guardar cambios')
+  })
+
+  it('revertAll restores the original attribute values', () => {
+    const before = document.body.innerHTML
+    const records = registry.collect(document.body)
+    for (const r of records) registry.apply(r.id, `X-${r.text}`)
+    registry.revertAll()
+    expect(document.body.innerHTML).toBe(before)
+  })
+
+  it('reconcile ignores attribute records (they have no children to re-stamp)', () => {
+    const [, title] = registry.collect(document.body)
+    registry.apply(title.id, 'Guardar cambios')
+    expect(registry.reconcile(document.querySelector('button')!)).toBe('stable')
+  })
+})
+
 describe('discard', () => {
   it('removes a pending record from counts', () => {
     const [title] = registry.collect(document.body)

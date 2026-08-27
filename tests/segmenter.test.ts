@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findBlocks, isSkippableText } from '../src/lib/segmenter'
+import { findAttrs, findBlocks, isSkippableText } from '../src/lib/segmenter'
 
 function body(html: string): Element {
   document.body.innerHTML = html
@@ -186,6 +186,89 @@ describe('findBlocks — non-rendering text', () => {
       body('<div style="font-size:0">Loose hidden text<p style="font-size:14px">Real content</p></div>'),
     )
     expect(blocks.map((b) => b.textContent)).toEqual(['Real content'])
+  })
+})
+
+describe('findAttrs', () => {
+  const pairs = (root: Element) => findAttrs(root).map((a) => [a.attr, a.value])
+
+  it('finds title, placeholder and alt', () => {
+    expect(
+      pairs(
+        body(
+          '<button title="Save changes">S</button>' +
+            '<input placeholder="Search the docs">' +
+            '<img src="x.png" alt="A red bicycle">',
+        ),
+      ),
+    ).toEqual([
+      ['title', 'Save changes'],
+      ['placeholder', 'Search the docs'],
+      ['alt', 'A red bicycle'],
+    ])
+  })
+
+  it('collects every attribute on one element, in a stable order', () => {
+    // an <img> can legitimately carry both; order must not depend on DOM attribute order
+    expect(pairs(body('<img src="x.png" alt="Red bicycle" title="Click to enlarge">'))).toEqual([
+      ['title', 'Click to enlarge'],
+      ['alt', 'Red bicycle'],
+    ])
+  })
+
+  it('keeps placeholder on input/textarea even though they are skipped for text', () => {
+    // SKIP_SELECTOR lists input/textarea because their *value* is user data — but the
+    // placeholder attribute is static UI copy and must still be translated.
+    expect(pairs(body('<textarea placeholder="Write a reply"></textarea>'))).toEqual([
+      ['placeholder', 'Write a reply'],
+    ])
+  })
+
+  it('skips attributes inside script, style, code, pre, noscript', () => {
+    expect(
+      pairs(
+        body(
+          '<pre><span title="raw markup">x</span></pre>' +
+            '<code><span title="api name">y</span></code>' +
+            '<button title="Keep me">z</button>',
+        ),
+      ),
+    ).toEqual([['title', 'Keep me']])
+  })
+
+  it('skips [translate=no] and .notranslate subtrees', () => {
+    expect(
+      pairs(
+        body(
+          '<div translate="no"><button title="Brand name">a</button></div>' +
+            '<div class="notranslate"><button title="Ticker">b</button></div>' +
+            '<button title="Keep me">c</button>',
+        ),
+      ),
+    ).toEqual([['title', 'Keep me']])
+  })
+
+  it('skips blank, numeric and bare-URL values', () => {
+    expect(
+      pairs(
+        body(
+          '<button title="">a</button><button title="   ">b</button>' +
+            '<button title="42">c</button><button title="https://a.io">d</button>' +
+            '<button title="Real tooltip">e</button>',
+        ),
+      ),
+    ).toEqual([['title', 'Real tooltip']])
+  })
+
+  it('accepts a bare element passed as root (mutation pipeline case)', () => {
+    const btn = document.createElement('button')
+    btn.setAttribute('title', 'Directly added')
+    expect(findAttrs(btn)).toEqual([{ el: btn, attr: 'title', value: 'Directly added' }])
+  })
+
+  it('skips a root that is itself inside a skipped subtree', () => {
+    const root = body('<pre><button title="raw">x</button></pre>')
+    expect(findAttrs(root.querySelector('button')!)).toEqual([])
   })
 })
 

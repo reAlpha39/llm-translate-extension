@@ -1,6 +1,44 @@
 export const SKIP_SELECTOR =
   'script,style,code,pre,noscript,svg,textarea,input,[contenteditable]:not([contenteditable="false"]),[translate="no"],.notranslate'
 
+// Attributes carrying user-visible copy: tooltips (title), input hints (placeholder),
+// image fallbacks (alt). Fixed order so a multi-attribute element yields a stable
+// record sequence regardless of DOM attribute order.
+const TRANSLATABLE_ATTRS = ['title', 'placeholder', 'alt'] as const
+const ATTR_SELECTOR = TRANSLATABLE_ATTRS.map((a) => `[${a}]`).join(',')
+
+// Deliberately NOT SKIP_SELECTOR: that list carries input/textarea because their *value*
+// is user data, and [contenteditable] for the same reason — but `placeholder` on those
+// elements is static UI copy that must still be translated. Only genuinely non-prose
+// subtrees and explicit opt-outs are excluded here.
+const ATTR_SKIP_SELECTOR = 'script,style,code,pre,noscript,[translate="no"],.notranslate'
+
+export interface AttrTarget {
+  el: Element
+  attr: string
+  value: string
+}
+
+/**
+ * Attribute-borne text under `root` (root itself included). Unlike blocks, these values
+ * are plain strings with no inline structure, so they carry no placeholder tokens.
+ */
+export function findAttrs(root: Element): AttrTarget[] {
+  const targets: AttrTarget[] = []
+  const candidates = root.matches(ATTR_SELECTOR)
+    ? [root, ...root.querySelectorAll(ATTR_SELECTOR)]
+    : Array.from(root.querySelectorAll(ATTR_SELECTOR))
+  for (const el of candidates) {
+    if (el.closest(ATTR_SKIP_SELECTOR)) continue
+    for (const attr of TRANSLATABLE_ATTRS) {
+      const value = el.getAttribute(attr)
+      if (value === null || isSkippableText(value)) continue
+      targets.push({ el, attr, value })
+    }
+  }
+  return targets
+}
+
 // <br> is intentionally NOT inline: it marks a line break, so it splits a block into
 // one segment per line (see isInlineNode / findBlocks). Encoding <br> as an empty
 // [[n]][[/n]] token pair was fragile — models drop a token wrapping nothing (esp. a

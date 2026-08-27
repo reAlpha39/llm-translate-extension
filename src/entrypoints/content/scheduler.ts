@@ -13,6 +13,11 @@ export class TranslationSession {
   private registry = new SegmentRegistry()
   private queue = new Map<number, QueueItem>()
   private blocks = new Map<number, Element>()
+  // Ids whose payload is an attribute (title/placeholder/alt), not the element's children.
+  // These get the queue, the batcher and the viewport gating for free, but must skip the
+  // two things that assume child text: the pending shimmer (an icon button would flash
+  // because its tooltip is in flight) and the restamp guard (nothing re-stamps an attribute).
+  private attrIds = new Set<number>()
   private state: PageStatus['state'] = 'idle'
   private intersection?: IntersectionObserver
   private mutation?: MutationObserver
@@ -36,7 +41,8 @@ export class TranslationSession {
             const item = this.queue.get(id)
             if (!item || item.priority === 0) continue
             this.queue.set(id, { ...item, priority: 0 })
-            markPending(el) // mark in-flight only once near the viewport, never for parked ones
+            // mark in-flight only once near the viewport, never for parked ones
+            if (!this.attrIds.has(id)) markPending(el)
             promoted = true
           }
         }
@@ -120,12 +126,13 @@ export class TranslationSession {
     await this.drainAll()
   }
 
-  private enqueue(records: { id: number; text: string; block: Element }[]): void {
+  private enqueue(records: { id: number; text: string; block: Element; attr?: string }[]): void {
     for (const record of records) {
       // priority 2 = parked: queued and observed, but not translated (and not shimmering)
       // until the IntersectionObserver promotes it on scroll. markPending happens there.
       this.queue.set(record.id, { id: record.id, text: record.text, priority: 2 })
       this.blocks.set(record.id, record.block)
+      if (record.attr !== undefined) this.attrIds.add(record.id)
       this.intersection?.observe(record.block)
     }
   }
@@ -155,7 +162,7 @@ export class TranslationSession {
       this.queue.delete(id)
       this.blocks.delete(id)
       this.intersection?.unobserve(block)
-      clearPending(block)
+      if (!this.attrIds.delete(id)) clearPending(block)
       this.registry.discard(id)
     }
   }
@@ -201,12 +208,15 @@ export class TranslationSession {
       for (const result of response.results) {
         if (retryable.has(result.id)) continue
         const block = this.blocks.get(result.id)
-        if (block) clearPending(block)
+        const isAttr = this.attrIds.has(result.id)
+        // An element can own BOTH a text block and a tooltip. Clearing the shimmer on the
+        // tooltip's result would stop it while the text block is still in flight.
+        if (block && !isAttr) clearPending(block)
         const applied = this.registry.apply(result.id, result.translated)
         // Watch the block for a post-apply clobber (see restampGuard in start()). Only
         // done blocks are observed; each is a single sentence, so the idle cost is
         // negligible. reconcile() self-heals via reapply — nothing to do with the result.
-        if (applied && block) {
+        if (applied && block && !isAttr) {
           this.restampGuard?.observe(block, {
             childList: true,
             characterData: true,
@@ -217,6 +227,7 @@ export class TranslationSession {
         // the registry keeps the record for revert(), so release tracking here to
         // keep both bounded on long-lived pages (e.g. a multi-hour live chat).
         this.blocks.delete(result.id)
+        this.attrIds.delete(result.id)
         if (block) this.intersection?.unobserve(block)
       }
 
@@ -256,6 +267,7 @@ export class TranslationSession {
     this.registry.revertAll()
     this.queue = new Map()
     this.blocks = new Map()
+    this.attrIds = new Set()
     this.state = 'idle'
     this.active = false
   }

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>tooltip fixture</title>
+  </head>
+  <body>
+    <p id="control">a control paragraph</p>
+
+    <!-- Icon-only button: the native tooltip is the ONLY translatable text on it.
+         This is the reported bug's shape — the button itself yields no text block. -->
+    <button id="save" title="save changes">+</button>
+
+    <input id="search" placeholder="search the docs" />
+    <img id="bike" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" alt="a red bicycle" />
+
+    <!-- Opt-outs must cover attributes too, not just text. -->
+    <div translate="no"><span id="brand" title="acme corp tagline">ACME</span></div>
+    <pre><span id="raw" title="raw markup sample">x</span></pre>
+  </body>
+</html>
